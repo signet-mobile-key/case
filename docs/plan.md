@@ -108,12 +108,14 @@ were extended to check the taper (suite remains 21 tests).
 ## Firmware/portal implementation checkpoint
 
 The enclosure deliverables above were completed first and remain unchanged.
-The follow-up firmware and site work (approved spec in
+The follow-up firmware and site work (approved spec in the companion
+`esp32_firmware` repository at
 `docs/superpowers/specs/2026-12-21-firmware-portal-design.md`, plan in
 `docs/superpowers/plans/2026-12-21-firmware-portal.md`) added:
 
-- Root-level separation into `hardware/` and `firmware/` plus `site/` and
-  `scripts/`.
+- Separation into three repositories: `esp32_case` (this enclosure),
+  `esp32_firmware`, and `esp32_site` (built firmware artifacts are generated,
+  not committed).
 - ESP-IDF v5.5.7 project with particle UI, config/NVS, captive portal,
   Wi-Fi/VPN orchestration, boot/demo tasks and vendored MicroLink fork.
 - Host C tests and IPv6 source audit passing; default and VPN-disabled ESP32-S3
@@ -123,5 +125,5 @@ The follow-up firmware and site work (approved spec in
 Outstanding: all physical hardware tests (print/fit incl. critical pockets,
 display and pinout, SoftAP/portal, BOOT, Wi-Fi/VPN retry/recovery, IPv4-only/
 dual-stack/IPv6-only Headscale paths, direct IPv6 peer endpoints limitation,
-no-PSRAM runtime memory, power/thermal and serial flashing). See the root and
-`firmware/README.md` for current details.
+no-PSRAM runtime memory, power/thermal and serial flashing). See `esp32_firmware/README.md`, `esp32_site/README.md` and this repository's
+README for current details.
