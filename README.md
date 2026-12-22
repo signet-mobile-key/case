@@ -1,0 +1,387 @@
+# MIRA ONE – ESP32-S3 enclosure with a round GC9A01 display
+
+A compact, 3D-printable desktop enclosure for **one** round GC9A01 display
+(1.28″), an ESP32-S3 SuperMini and an 803040 LiPo (1000 mAh). The front shell
+carries the display, the board and an optional additional 5 V USB-C input at
+the top; the rear cover holds the battery and is fastened with four M3 screws.
+The earlier desk stand has been dropped: no separate stand is included. The
+enclosure can rest flat on its rear cover or lean against a suitable support.
+
+![MIRA ONE enclosure](images/hero.png)
+
+> **Important:** Everything here has been checked automatically on the CAD
+> model and the exported STL files. There has been **no physical print, fit or
+> electronics test**. Dimensions come from the product listings and images;
+> print a test piece of the critical pockets before the final print.
+
+## Deliverables
+
+| File | Contents |
+|---|---|
+| `scad/mira_one.scad` | Parametric OpenSCAD model (source of truth) |
+| `stl/front_shell.stl` | Front shell, print-ready orientation (front face z = 0 on the bed) |
+| `stl/back_cover.stl` | Rear cover with battery tray, 3 display clamp posts, 4 alignment ribs, board retainers, vents, print-ready orientation (outside face on the bed) |
+| `scripts/build.sh` | Exports the two STL files from the SCAD model |
+| `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes |
+| `scripts/render.sh` | Generates the preview images in `images/` |
+| `scripts/make_exploded.py` | Renders and composites the labeled exploded assembly diagram |
+| `tests/test_case.py` | 21 functional and geometry tests (rebuild the STL files first) |
+| `Makefile` | `make build`, `make test`, `make check`, `make render`, `make clean` |
+| `docs/design.md` | Design rationale, dimensions, collision checks, power architecture |
+| `docs/plan.md` | Process and acceptance criteria |
+
+| Preview | |
+|---|---|
+| ![Front](images/front.png) | ![Rear](images/back.png) |
+| Front with the display fitted (preview model) | Rear with lettering, vents and countersunk holes |
+
+![Exploded assembly](images/exploded.png)
+
+*Exploded assembly:* front shell, display module, ESP32-S3 board, optional 5 V
+breakout, optional D1 diode, LiPo cell, heat-set inserts, rear cover and
+countersunk screws, with numbered callouts and a parts legend.
+
+These images are OpenSCAD preview renders and a generated diagram, not
+photographs. The placeholder electronics show approximate shapes and colours.
+
+## Bill of materials (BOM)
+
+| Qty | Part | Use / note |
+|---|---|---|
+| 1 (2-pack) | GERUI GC9A01 1.28″ round, 7-pin SPI, 2-pack · [ASIN B0DB5MR27T](https://www.amazon.de/dp/B0DB5MR27T) | One display is used; the second is a spare. PCB ø 38 mm, lower tab 23 mm wide. |
+| 1 (2-pack) | AYWHP/XD048 ESP32-S3 SuperMini, 2-pack · [ASIN B0FKH3RLXV](https://www.amazon.de/dp/B0FKH3RLXV) | One board is used; the second is a spare. Board body approx. 24 × 12 mm (25 mm including USB-C), 9 pads per long edge, USB-C at the bottom, BAT pads on the component side near USB-C, loose pin headers. |
+| 1 | Hosifiy 803040 LiPo 3.7 V 1000 mAh, JST 1.25 2-pin · [ASIN B0G5NM9YJ4](https://www.amazon.de/dp/B0G5NM9YJ4) | 8 × 30 × 40 mm, red = +, black = −. |
+| 1 (optional) | JYCONNECTS USB-C breakout, 6 pads · [ASIN B0H49CC9PY](https://www.amazon.de/dp/B0H49CC9PY) | Optional 5 V input at the top. 12 × 15 mm, pads VBUS/GND/CC1/CC2/D+/D−, 2.54 mm pitch, 5.1 kΩ on CC1/CC2. Listing quantity is inconsistent (10 or 5 pcs) – irrelevant for this project. |
+| 1 | Schottky diode **D1**, e.g. 1N5819, SS14 or SS34 (≥ 1 A, ≥ 40 V) | **Required** if the top and bottom USB-C ports can be powered from 5 V at the same time. Otherwise connect only one source at a time. |
+| 4 | M3×8 countersunk screws | For the rear cover; 90° countersink, head diameter ≤ 6.4 mm. |
+| 4 | **CNC Kitchen M3 standard** heat-set inserts (5.7 mm long, 4.6 mm knurl OD) | Model has ø 4.2 mm CAD bores × 6.8 mm deep in the four front-shell bosses (4.0 mm datasheet hole plus 0.2 mm for FDM shrink). M3 short inserts use the same diameter but only need 4 mm depth; M3 Voron inserts need ø 4.4 mm — adjust `INSERT_R`/`INSERT_DEPTH`. |
+| 2 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and 11 × 9 mm (PWR) | Stuck on the two rear-cover pressure platens; presses the boards onto their carriers and absorbs component height. |
+| – | 26–28 AWG silicone wire, heat-shrink tubing, solder; optional JST 1.25 socket/adapter | Wiring; do not crush the battery cable or leave it without strain relief. |
+| – | 5 V USB-C power supply, ≥ 1 A (1.5–2 A recommended), USB-C cable | For charging/operation; a data cable for programming via the bottom port. |
+
+The two 2-packs are not fully used: **one** display and **one** ESP32 board
+remain as spares.
+
+## Printing
+
+The two STL files are already oriented correctly and need **no supports**.
+
+| Part | File | Orientation | Notes |
+|---|---|---|---|
+| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers, stops and screw bosses are short overhangs; prints well with 0.2 mm layers. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
+| Rear cover | `stl/back_cover.stl` | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
+
+Starting points: 0.4 mm nozzle, 0.2 mm layers, 3 walls, 15–20 % infill, 4–5
+top/bottom layers, PLA or PETG. Do not run ironing passes across the vent slots
+or the insert holes.
+
+### Dimensions and tolerances
+
+- Enclosure outside 68 × 96 × 24.25 mm (X × Y × Z), wall 2.4 mm.
+- Battery compartment inside 41.2 × 31.2 mm (cell 40 × 30 mm), 0.6 mm
+  clearance on all four sides, with full-depth tray walls z = 13.2 … 22.0 mm.
+  Tray wall thickness is 1.8 mm everywhere: the outer tray (44.8 × 34.8 mm)
+  is a 1.8 mm outward offset of the inner cavity, both concentric at y = 10.7,
+  with inside corner radius 1.2 mm and outside corner radius 3.0 mm. Inner
+  corners still clear the cell corners by about 0.35 mm. The cell rests against
+  the rear-cover plate (z = 21.85); two tapered posts on the front shell at
+  (±18, 23.5) preload it by 0.15 mm, so it cannot slide out when the cover is
+  off or shaken. Each post narrows from ø 7.2 mm at its base (merged into the
+  display ring) to ø 3.6 mm at the contact tip.
+- ESP32 board channel 12.5 mm between the rails (0.25 mm clearance to the 12 mm
+  wide PCB), 24 mm long. The optional PWR board channel is 15.5 mm wide. Both
+  channels are closed at the rear by foam-lined platens on the rear cover.
+- Display ring inside ø 38.3 mm (PCB ø 38 mm), glass pocket ø 35.9 mm.
+- Rear-cover alignment: four tapered ribs on the hidden inner face slip inside
+  the front-shell cavity at the top, bottom, left and right wall midpoints.
+  Each is 8 mm long, 1.6 mm thick and protrudes 3.5 mm forward, with 0.2 mm
+  radial clearance to the cavity wall. They centre the cover before the four
+  M3 screws are tightened; no receiver holes are needed in the front shell.
+- Caution: display glass thickness, the exact position of the USB-C socket and
+  the board dimensions are derived from listings/images (the ESP32 product
+  image shows a 24 × 12 mm body, 25 mm including the USB-C overhang). If
+  anything differs, print a test piece or adjust the model first.
+
+## Assembly
+
+1. **Prepare the printed parts:** remove support residue and strings; dry-fit
+   screws, heat-set inserts and the display/board.
+2. **Fit the heat-set inserts:** these are **CNC Kitchen M3 standard** inserts
+   (5.7 mm long, 4.6 mm knurl OD). Melt the four inserts into the ø 4.2 mm ×
+   6.8 mm deep blind bores from the rear of the front shell (parting plane,
+   z = 21.6) with a soldering iron at approx. 200–230 °C, following CNC
+   Kitchen's instructions. The 4.2 mm CAD bore allows for typical FDM hole
+   shrink (datasheet minimum hole is 4.0 mm); keep the insert vertical and
+   flush, with no plastic pushed into the thread. Use fume extraction. If you
+   use the short (3 mm) variant, a 4.0 mm deep hole is sufficient; the Voron
+   variant needs a wider bore (change `INSERT_R`/`INSERT_DEPTH`).
+3. **Prepare the battery:** cut off the JST 1.25 plug or use an adapter.
+   **Check polarity with a multimeter before soldering** (red = +, black = −).
+   On the pictured board the `BAT` marking and small B+/B− solder pads are on
+   the **component side, next to the USB-C socket**; confirm this on your
+   actual board. Red to `B+`, black to `B−`. Solder the battery leads while the
+   board is still loose, or before seating it in the carrier: the solid plinth
+   covers the underside once the board is installed. Never reverse the
+   polarity, short-circuit or crush the cell.
+4. **Connect the display:** solder the 7-pin header of the GC9A01 to the ESP32
+   board according to the table below (3.3 V logic). Leave the wires long enough
+   that closing the rear cover does not put them under tension.
+5. **Optional 5 V input:** wire the breakout board with D1 as described below.
+   D1 goes in the VBUS line, cathode (ring) to the ESP32 `5V` pin. Insulate all
+   solder joints. D+/D−/CC1/CC2 remain unconnected.
+6. **Fit the board:** slide the ESP32 onto the lower carrier from the rear, with
+   the USB-C socket at the bottom opening and the component side (including the
+   BAT pads) facing rearward. The rails guide it laterally and the lower stops
+   take the insertion force. Make sure the socket sits cleanly in the slot.
+   When the rear cover is fitted, its foam-lined platen presses the PCB onto the
+   carrier and closes the channel.
+7. **Fit the PWR breakout (if used):** place it on the upper carrier from the
+   rear, USB-C socket in the top slot, pads facing rearward. Like the ESP32, it
+   is retained by the rear-cover foam-lined platen when the case is closed.
+8. **Fit the display:** insert it from the rear into the ring with the glass
+   facing forward; the contact tab points down. When the cover is closed, the
+   three tapered retaining posts hold it with 0.2 mm preload – do not tilt it
+   or overtighten.
+9. **Insert the battery:** place it in the full-depth tray of the rear cover
+   (behind the display). Route the leads to the board with some slack and keep
+   them away from sharp edges.
+10. **Fit the foam pads and close the case:** stick the 2 mm foam pads onto the
+    faces of the two rectangular retainer platens on the rear cover (ESP32 and,
+    if used, PWR). Fit the rear cover so the four tapered alignment ribs slide
+    just inside the front-shell cavity walls, centring the cover. Tighten the
+    4 × M3×8 countersunk screws evenly in a cross pattern (not too tight;
+    plastic/inserts). The foam compresses the boards onto their carriers, and
+    the two front-shell posts press the battery gently against the cover plate.
+    Then check operation, USB-C access and ventilation.
+
+## Wiring
+
+### Proposed wiring at a glance
+
+All connections are point-to-point 26–28 AWG wire. The battery and display
+connections are required; the top USB-C input and D1 are optional. This is a
+proposal — read the silkscreen on your actual board and display before
+soldering.
+
+```text
+  GC9A01 display (rear tab)             ESP32-S3 SuperMini
+  ┌───────────────────────┐             ┌──────────────────────────┐
+  │ VCC  ─────────────────┼────────────►│ 3V3                      │
+  │ GND  ─────────────────┼────────────►│ GND                      │
+  │ SCL  ─────────────────┼────────────►│ GPIO12  (SPI SCK)        │
+  │ SDA  ─────────────────┼────────────►│ GPIO11  (SPI MOSI)       │
+  │ DC   ─────────────────┼────────────►│ GPIO9                    │
+  │ CS   ─────────────────┼────────────►│ GPIO10                   │
+  │ RST  ─────────────────┼────────────►│ GPIO8                    │
+  └───────────────────────┘             │                          │
+                                        │ B+ / BAT  ◄──────────────┼── red   LiPo +
+  803040 LiPo (in rear tray)            │ B−        ◄──────────────┼── black LiPo −
+                                        │                          │
+  Optional top USB-C breakout J1         │                          │
+  ┌───────────────────────┐             │                          │
+  │ VBUS ──► D1 anode ──► D1 cathode ──►│ 5V                       │
+  │ GND  ─────────────────┼────────────►│ GND                      │
+  │ D+, D−, CC1, CC2      │  (not connected)                       │
+  └───────────────────────┘             └──────────────────────────┘
+                         D1: Schottky, ≥ 1 A / 40 V (1N5819, SS14, SS34)
+                         A = anode, K = cathode (marked with a ring)
+```
+
+**Suggested wire harness and routing**
+
+| Harness | Wires | Proposed wire colours (suggestions only) | Route inside the case |
+|---|---|---|---|
+| Battery | 2 | red = `+` → `B+`/`BAT`; black = `−` → `B−` | From the cell in the rear-cover tray to the lower ESP32 board; leave enough slack at the cover gap that the leads are not pulled tight when the cover is lifted off. |
+| Display | 7 | red = VCC, black = GND, yellow = SCL, green = SDA, blue = DC, orange = CS, white = RST | From the display tab behind the round PCB to the lower ESP32 board. Keep the bundle clear of the battery and clamp posts. |
+| Optional 5 V input | 2 + D1 | red = breakout `VBUS` → D1 → ESP32 `5V`; black = breakout `GND` → ESP32 `GND` | From the top breakout down the side of the cavity to the ESP32 `5V`/`GND` pins. Insulate both D1 leads with heat-shrink. |
+| Common ground | shared | black | All three grounds (display, breakout, ESP32) must meet at the ESP32 `GND`; a small star connection avoids ground loops. |
+
+**Wiring checklist**
+
+1. Verify the ESP32 board pin labels: the SuperMini silkscreen may show `D…`
+   names instead of GPIO numbers, and the physical pin order may differ from
+   the table. Confirm each GPIO against the board's own pinout.
+2. Check the display tab order against its silkscreen; `VCC` must go to `3V3`,
+   never to `5V` or `B+`.
+3. Solder the battery leads to the `BAT`/`B+`/`B−` pads while the board is
+   loose (the carrier blocks the underside once seated). Check polarity with a
+   multimeter before connecting the cell.
+4. Fit D1 only in the top `VBUS` line, cathode (ring) towards the ESP32 `5V`
+   pin. Without D1, never connect both USB-C ports to power at the same time.
+5. Check every connection for continuity and shorts, especially between `5V`,
+   `3V3`, `GND` and `B+`/`B−`, before inserting the battery or applying power.
+6. Bundle the display and battery leads with a small tie or tape and leave
+   strain relief so closing the cover cannot pinch or pull on a solder joint.
+
+### GC9A01 display (7 pins, 4-wire SPI)
+
+Suggested GPIO assignment; **verify the actual pin labels and strapping/USB
+pins of your specific ESP32-S3 SuperMini board before soldering** (the
+silkscreen may show `D…` names instead of GPIO numbers). GPIO0/3/45/46 are
+avoided as strapping pins; GPIO19/20 are the native USB pins.
+
+| Display pin | ESP32-S3 | Note |
+|---|---|---|
+| VCC | `3V3` | 3.3 V; not `5V` or `B+` |
+| GND | `GND` | Common ground with the board and, if used, the PWR breakout |
+| SCL | `GPIO12` | SPI SCK |
+| SDA | `GPIO11` | SPI MOSI |
+| DC | `GPIO9` | Data/Command |
+| CS | `GPIO10` | Chip Select |
+| RST | `GPIO8` | Reset |
+
+This pinout is a suggestion and has not been verified against a specific board.
+The order on the display tab may differ from the list; always read the PCB
+silkscreen.
+
+### Battery
+
+| Battery | ESP32 board |
+|---|---|
+| red (`+`) | `B+` |
+| black (`−`) | `B−` |
+
+The SuperMini board's onboard charger (via USB-C) is assumed; the exact
+circuitry of the B+/B− pads and the charge current are not specified. Product
+photos show only the component side: look for the `BAT` marking and two small
+pads next to the USB-C socket. The board mounts component-side rearward, so
+those pads are accessible with the cover off, but the solid carrier plinth
+blocks the underside after installation — solder the battery leads before
+seating the board or with the board loose. After soldering, measure voltage and
+polarity before charging for the first time.
+
+### Optional 5 V input at the top (breakout J1)
+
+| Breakout pad | Connection |
+|---|---|
+| `VBUS` | Anode (A) of D1 (Schottky, ≥ 1 A/40 V); cathode (K, ring) → ESP32 `5V` pin |
+| `GND` | ESP32 `GND` |
+| `D+`, `D−`, `CC1`, `CC2` | Do not connect (CC pull-downs are on the breakout) |
+
+- **D1 is required if both USB-C ports can be connected at the same time.**
+  Without D1, always connect only one 5 V source at a time. D1 prevents
+  back-feeding into a PC or power supply.
+- Before soldering, use a multimeter to check that the board's `5V` pin is
+  low-resistance to VBUS of the bottom USB-C socket. If the board has a diode
+  there, use the VBUS-side solder point instead.
+- The top input is an **additional 5 V input**, not a data port and not a full
+  charging port. Use the ESP32's bottom USB-C socket for charging/programming
+  (there are no diode losses there either).
+- **Never** connect the breakout to `B+`/`B−`, to `3V3`, or directly to the
+  battery cell.
+
+### Power scenarios
+
+| Source at the top PWR input | Suitable? | Note |
+|---|---|---|
+| 5 V / ≥ 1 A USB-C power supply (C-to-C or A-to-C) | Yes | 5.1 kΩ pull-downs on CC1/CC2; stable 5 V. |
+| 5 V / 1.5–2 A USB-C power supply | Yes, recommended | Enough for running and charging at the same time. |
+| PC USB 2.0 port (500 mA) | With limits | Operation usually works; simultaneous charging at full brightness may be too slow. Use ≥ 1 A for charging, or switch the device off. |
+| 5 V power bank | Yes, usually | Some power banks switch off automatically at low continuous load (e.g. in sleep). |
+| USB-C PD charger (60 W etc.) | 5 V only | No PD handshake, no fast charging; the source provides the default 5 V level. |
+| USB-C supply with 9/12/15/20 V | No, without a 5 V converter | The breakout requests only 5 V. For 12 V car/solar or a PD trigger, put a 5 V buck converter in front of it. |
+| Two sources at the same time (top + bottom) | Only with D1 | Without D1 there is a back-feed/race risk; with D1 they are decoupled. |
+| Data transfer through the top port | No | D+/D− are not connected; data only via the bottom USB-C socket. |
+| 3.3 V supply | No | The board needs 5 V on the `5V` pin; do not misuse `3V3` as an input. |
+| Direct connection to LiPo/JST | No | 5 V would destroy the cell/board; battery only to B+/B− with correct polarity. |
+| USB charging cable without data wires | Yes, at the top | A charge-only cable is sufficient for the PWR port. |
+
+**Power consumption (estimate, not measured):** one GC9A01 with backlight plus
+an ESP32-S3 in active Wi-Fi operation draws about 80–150 mA at 3.3 V, with peaks
+around 400–500 mA. The 1000 mAh battery therefore lasts roughly 5–9 h in
+theory, more realistically 4–8 h including converter losses; charging time is
+about 2.5–4 h (charge current not specified). Measure these values on the
+finished device.
+
+### Safety
+
+- Never short-circuit, reverse, crush, puncture, heat or immerse LiPo cells.
+  Do not use damaged or swollen cells.
+- Do not leave the battery unattended during its first charge; watch for
+  heating.
+- Measure polarity and voltages with a multimeter before first power-up.
+- Keep soldering on the cell brief and use insulated tools; provide strain
+  relief for the wires. Melt heat-set inserts in a well-ventilated area.
+- The device is not waterproof; the USB-C sockets are open.
+
+## Modifying and rebuilding the model
+
+Requirements: OpenSCAD 2021.01 or newer, Python 3 with Pillow (for the
+exploded diagram), and `xvfb-run` (Linux) for the preview images. `make test`
+and `make check` need only the Python standard library. Run the scripts from
+the project root.
+
+```bash
+make build                 # builds stl/front_shell.stl and stl/back_cover.stl
+make test                  # rebuilds and runs the 21 tests
+make check                 # checks both STL files for manifold errors, bbox, volume
+make render                # generates the four PNGs in images/
+make clean                 # removes generated STL files (not images or sources)
+```
+
+Individual parts directly with OpenSCAD:
+
+```bash
+openscad -D 'part="front"'  -o front.stl  scad/mira_one.scad
+openscad -D 'part="back"'   -o back.stl   scad/mira_one.scad
+openscad -D 'part="assembly"' -o preview.png scad/mira_one.scad   # preview
+```
+
+Useful parameters at the top of `scad/mira_one.scad`:
+
+| Parameter | Effect |
+|---|---|
+| `part` | `front`, `back` (print parts), `assembly`, `exploded` (preview only; `front/back` are also used for STL export) |
+| `power_port` | `true`/`false`: show/hide the upper PWR carrier, top USB-C slot and optional breakout/diode in the preview |
+| `show_text` | `true`/`false`: front and rear lettering |
+| `INSERT_R`, `INSERT_DEPTH`, `INSERT_LENGTH` | Heat-set insert bore radius/depth (defaults: CNC Kitchen M3 standard) |
+| `ALIGN_CLEAR`, `ALIGN_THICK`, `ALIGN_HALF_LEN`, `ALIGN_DEPTH` | Rear-cover alignment ribs: wall clearance, thickness, half-length and protrusion |
+| `EXPLODE_Z_*` | Layer offsets and gaps used only by the `exploded` preview |
+
+The exploded graphic is regenerated by `python3 scripts/make_exploded.py` (also
+called from `make render`). It renders `part="exploded"` and adds the callouts,
+legend and notes; adjust `REF_ANCHORS` in that script if the exploded layout
+changes.
+
+After geometry changes, run `make test` and `python3 scripts/check.py --all`.
+The target values (bounding boxes) are in `scripts/check.py`, and the point
+probes are in `tests/test_case.py`.
+
+## Verification (latest run)
+
+Run on 2026-12-21 in this environment (OpenSCAD 2021.01):
+
+- `python3 scripts/check.py --all`: both STL files **OK** – each is watertight,
+  a single component, with no open/non-manifold edges or orientation errors:
+  - `front_shell.stl`: 7,196 triangles, volume 34.19 cm³, bbox
+    [−34, −48, 0] … [34, 48, 21.6] mm
+  - `back_cover.stl`: 14,988 triangles, volume 20.75 cm³, bbox
+    [−33.85, −47.85, 0] … [33.85, 47.85, 20.05] mm
+- `make test`: **21 of 21 tests passed** (exports, display aperture/ring, ESP
+  and PWR carriers, USB openings, CNC Kitchen insert bores, battery hold posts,
+  deep battery tray including corner wall thickness, tapered battery and clamp
+  posts, rear-cover board retainers and alignment ribs, ESP vents, clear tab
+  space, bounding boxes).
+- `make render`: four preview images generated in `images/` and inspected
+  visually, including the 2600 × 1866 labeled exploded assembly diagram.
+
+**Not tested / limitations:**
+
+- No physical 3D print, no fit check with real parts, no measurement of the
+  supplied parts. In particular, the printed insert bore, foam-pad compression,
+  vent airflow, battery-post preload and the 0.2 mm alignment-rib fit have not
+  been tested physically.
+- No electrical testing, no charging test, no measurement of current draw,
+  and no thermal measurement. The vents are passive; there is no fan.
+- The board dimensions (24 × 12 mm body from the product photo), BAT pad
+  location and USB-C position must be checked against the actual board.
+- The pinout is a suggestion and must match the specific board.
+- Tolerance assumptions (0.2–0.25 mm clearance at PCB/rails, 0.25 mm at the
+  rear cover gap, 0.15 mm battery preload) are typical FDM values, not a
+  guarantee.
+- No stand is included; the desk stand from the earlier design iteration has
+  been dropped.
+- The preview images show placeholder models (display as a black disc,
+  board/breakout/battery as simple coloured bodies), not the real parts.
+
+More details on the design and collision checks: [docs/design.md](docs/design.md).
