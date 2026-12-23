@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Preview renders for MIRA ONE (OpenSCAD preview mode under Xvfb).
+# Preview renders for Signet One (OpenSCAD preview mode under Xvfb).
 # No --render: the CGAL renderer ignores the preview model colours.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCAD="$ROOT/scad/mira_one.scad"
+SCAD="$ROOT/scad/signet_one.scad"
 OUT="$ROOT/images"
 
 command -v openscad >/dev/null || { echo "ERROR: openscad not found" >&2; exit 1; }
 command -v xvfb-run >/dev/null || { echo "ERROR: xvfb-run not found" >&2; exit 1; }
 
 mkdir -p "$OUT"
-LOG="$(mktemp /tmp/mira_render.XXXXXX.log)"
+LOG="$(mktemp /tmp/signet_render.XXXXXX.log)"
 trap 'rm -f "$LOG"' EXIT
 
 # render_image <file> <part> <width> <height> <rx,ry,rz> <distance>

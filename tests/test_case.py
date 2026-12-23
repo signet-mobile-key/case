@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Functional and geometry tests for MIRA ONE (single display).
+"""Functional and geometry tests for Signet One (single display).
 
 The tests rebuild the STL files from scratch via scripts/build.sh and then
 check the exported bodies with scripts/check.py (watertightness, bounding box,

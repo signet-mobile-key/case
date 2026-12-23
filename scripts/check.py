@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""STL validation tools for MIRA ONE – Python standard library only.
+"""STL validation tools for Signet One – Python standard library only.
 
 Checks watertightness/manifoldness, connectivity, volume and bounding box, and
 provides ray-casting probes (is a point inside the solid?) for the functional

@@ -1,18 +1,20 @@
-# MIRA ONE – Design
+# Signet One – Design
 
 Date: 2026-12-21 · Status: CAD implemented and checked automatically (no physical print/fit test)
 
 ## 1. Intent and rationale
 
 The supplied Amazon parts are turned into a compact desktop device with one
-round eye: **MIRA ONE**. A GC9A01 display sits centred in the front, an
+round eye: **Signet One**. A GC9A01 display sits centred in the front, an
 ESP32-S3 SuperMini below the display drives it, and a 1000 mAh LiPo behind the
 display powers everything. The enclosure is a two-part shell with a screwed-on
 rear cover, and the optional 5 V input (USB-C breakout) sits at the top centre.
 Only two parts are printed; there is no separate desk stand (the earlier 12°
 stand was dropped at the client's request).
 
-Originally **MIRA DUO** was planned with both displays. At the client's request
+**Historical naming:** Signet One was developed under the working name **MIRA
+ONE**; an earlier two-display iteration was called **MIRA DUO**. Originally the
+two-display design was planned with both displays. At the client's request
 ("use 1 display") the model was changed to a single display: narrower (68
 instead of 96 mm), one centred eye, three instead of six retaining posts. The
 second display and second ESP32 board from the 2-packs remain spares.
@@ -63,16 +65,18 @@ Product image references were cached during research under `/tmp/opencode/ref`
 
 ## 4. Approaches considered
 
-1. **MIRA DUO: two eyes** – used both displays; originally chosen, then reduced
-   to one display at the client's request. The second display remains a spare.
+1. **Two-display concept (working name MIRA DUO): two eyes** – used both
+   displays; originally chosen, then reduced to one display at the client's
+   request. The second display remains a spare.
 2. **Single-display puck** – even more compact, but the device rests flat or
    leans on a support; originally a separate desk stand was included, then
    removed at the client's request ("drop the stand"). No stand geometry,
    export or test remains.
 3. **Snap-fit rear cover** – no screws, but less service-friendly and sensitive
    to tolerances and fatigue in PLA/PETG. Rejected.
-4. **MIRA ONE: one eye, front shell + screwed rear cover, no stand** (chosen).
-   Compact, serviceable, robust and printable without supports. Screws sit only
+4. **Single-display Signet One (working name MIRA ONE): one eye, front shell +
+   screwed rear cover, no stand** (chosen). Compact, serviceable, robust and
+   printable without supports. Screws sit only
    in the rear cover, so the front stays clean.
 
 ## 5. Layout and coordinates
@@ -104,7 +108,7 @@ coordinate system; the enclosure is shown and used without a stand.
 | Screw bosses / inserts | Blocks r = 4.2 at (±23.0, ±38.0), z = 2.0 … 21.6 (full height); blind insert bore **r = 2.1 (ø 4.2), 6.8 mm deep (z = 14.8 … 21.6)** for CNC Kitchen M3 standard inserts (5.7 mm long, 4.6 mm knurl OD; 4.0 mm datasheet hole + 0.2 mm FDM allowance) with lead-in chamfer; rear cover holes r = 1.7, countersink r = 3.2 to z = 22.75 (90°, for M3 countersunk head) |
 | Ventilation | 5 vertical slots, width 1.6, length 3.0 (r = 0.8), x = −8, −4, 0, 4, 8, centre **y = −41.5 (so y = −43.0 … −40.0)**, through the rear cover behind the lower end of the ESP32 (board y = −44 … −20) and **below the ESP32 retainer platen (which ends at y = −36.8)**. The vent path is clear from z = 21.0 outward, so no cover structure blocks it. Air enters through the bottom USB-C slot and exits these rear slots; no fan. The old y = 30.2 slots above the battery/PWR bay and the first y = −33.0 attempt behind the platen were removed. |
 | Desk stand | Not included. The earlier 12° stand (base 68 × 56 × 4 mm, lip, two angled supports) was dropped on request; no stand STL, preview mode or test remains. |
-| Text | "MIRA" at the front (deboss 0.45 mm, DejaVu Sans Bold, y = 36.0, size 4.6), at the rear "MIRA" (y = 40.2, size 5.2) + "ESP32-S3 · 1× GC9A01" (y = 36.9, size 1.9); optional via parameter |
+| Text | "SIGNET" at the front (deboss 0.45 mm, DejaVu Sans Bold, y = 36.0, size 4.6; ≈18.9 mm wide, clear of the upper screw bosses), at the rear "SIGNET" (y = 40.2, size 5.2; ≈21.4 mm wide, inside the rounded corners) + "ESP32-S3 · 1× GC9A01" (y = 36.9, size 1.9); optional via parameter |
 
 ### How the parts are retained
 
@@ -297,7 +301,7 @@ The enclosure design above is unchanged. Companion repositories contain:
   full framebuffer), NVS configuration, WPA2 setup SoftAP + captive HTTP
   portal, Wi-Fi station backoff/recovery, BOOT-held 3 s setup entry (only
   while running, never at reset), optional demo and a vendored dual-stack /
-  IPv6-only-capable MicroLink fork behind `mira_vpn`. Display pins default to
+  IPv6-only-capable MicroLink fork behind `signet_vpn`. Display pins default to
   the wiring proposal (`SCL` GPIO12, `SDA` GPIO11, `DC` GPIO9, `CS` GPIO10,
   `RST` GPIO8) and remain unverified on hardware.
 - VPN policy: tunnel IPv4 and/or IPv6 addresses are installed as assigned

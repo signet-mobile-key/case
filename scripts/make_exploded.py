@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the labeled exploded-assembly diagram (images/exploded.png).
 
-Renders part="exploded" from scad/mira_one.scad with OpenSCAD under Xvfb,
+Renders part="exploded" from scad/signet_one.scad with OpenSCAD under Xvfb,
 crops the rendered scene to its content, and composites it onto a designed
 sheet with numbered callouts, a parts legend and assembly notes.
 
@@ -21,7 +21,7 @@ except ImportError:  # pragma: no cover - depends on the environment
     sys.exit("ERROR: Pillow is required for the exploded graphic (pip install Pillow)")
 
 ROOT = Path(__file__).resolve().parent.parent
-SCAD = ROOT / "scad" / "mira_one.scad"
+SCAD = ROOT / "scad" / "signet_one.scad"
 TARGET = ROOT / "images" / "exploded.png"
 
 # Raw render: 2x the 2200 x 1250 reference frame used to place the callouts.
@@ -237,7 +237,7 @@ def build_sheet(raw_path: Path, out_path: Path) -> None:
     f_meta = font(F_REG, 17)
 
     draw.rectangle((70, 56, 78, 196), fill=ACCENT)
-    draw.text((100, 58), "MIRA ONE  ·  SINGLE-DISPLAY ENCLOSURE", font=f_kicker,
+    draw.text((100, 58), "SIGNET ONE  ·  SINGLE-DISPLAY ENCLOSURE", font=f_kicker,
               fill=ACCENT, anchor="la")
     draw.text((98, 88), "Exploded assembly", font=f_title, fill=INK, anchor="la")
     draw.text(
@@ -304,7 +304,7 @@ def build_sheet(raw_path: Path, out_path: Path) -> None:
 
 
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="mira_exploded_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="signet_exploded_") as tmp:
         raw_path = Path(tmp) / "exploded_raw.png"
         render_raw(raw_path)
         build_sheet(raw_path, TARGET)

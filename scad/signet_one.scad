@@ -1,4 +1,4 @@
-// MIRA ONE – parametric single-display enclosure (OpenSCAD 2021.01+)
+// SIGNET ONE – parametric single-display enclosure (OpenSCAD 2021.01+)
 // One GC9A01 eye, ESP32-S3 SuperMini, 803040 LiPo, optional 5 V USB-C input.
 // Assembly coordinates: X width, Y height (+Y is up), Z depth (front z=0, rear +Z).
 // The front shell is print-ready in assembly orientation; the rear cover is
@@ -322,7 +322,7 @@ module front_brand_cut() {
   mirror([1, 0, 0])
     translate([0, FRONT_TEXT_Y, -0.05])
       linear_extrude(height = DEBOSS + 0.05)
-        text("MIRA", size = FRONT_TEXT_SIZE, font = FONT,
+        text("SIGNET", size = FRONT_TEXT_SIZE, font = FONT,
              halign = "center", valign = "baseline");
 }
 
@@ -468,7 +468,7 @@ module back_cover_asm() {
     if (show_text) {
       translate([0, BACK_TEXT_Y, BACK_Z1 - DEBOSS - 0.05])
         linear_extrude(height = DEBOSS + 0.55)
-          text("MIRA", size = BACK_TEXT_SIZE, font = FONT,
+          text("SIGNET", size = BACK_TEXT_SIZE, font = FONT,
                halign = "center", valign = "baseline");
       translate([0, BACK_SUB_Y, BACK_Z1 - DEBOSS - 0.05])
         linear_extrude(height = DEBOSS + 0.55)

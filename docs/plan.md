@@ -1,4 +1,8 @@
-# MIRA ONE implementation plan
+# Signet One implementation plan
+
+> **Historical naming:** This plan covers the enclosure later named Signet One.
+> It was developed under the working name MIRA ONE; the earlier two-display
+> concept was called MIRA DUO. The historical record below is preserved.
 
 Approach following TDD: write the checks first, observe red, then build the
 model, export the STL files, observe green, review visually and refine. After
@@ -37,7 +41,7 @@ were extended to check the taper (suite remains 21 tests).
      openings (bottom and top), PWR carrier, vents and clear tab space.
    - Tests rebuild the STL files through `scripts/build.sh`; missing files or a
      missing model fail the tests first.
-3. **OpenSCAD model (`scad/mira_one.scad`)**
+3. **OpenSCAD model (`scad/signet_one.scad`)**
    - Parametric part selector: `front`, `back`, `assembly`, `exploded`;
      `power_port`, `show_text`, `$fn`.
    - Front shell: bevelled outer body, cavity, display cutout/pocket/ring, ESP

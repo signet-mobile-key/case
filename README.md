@@ -1,4 +1,6 @@
-# MIRA ONE – ESP32-S3 enclosure with a round GC9A01 display
+# Signet One – ESP32-S3 enclosure with a round GC9A01 display
+
+*Your key, on the move.*
 
 A compact, 3D-printable desktop enclosure for **one** round GC9A01 display
 (1.28″), an ESP32-S3 SuperMini and an 803040 LiPo (1000 mAh). The front shell
@@ -7,7 +9,11 @@ the top; the rear cover holds the battery and is fastened with four M3 screws.
 The earlier desk stand has been dropped: no separate stand is included. The
 enclosure can rest flat on its rear cover or lean against a suitable support.
 
-![MIRA ONE enclosure](images/hero.png)
+> **Historical naming:** Signet One was developed under the working name MIRA ONE
+> (and an earlier two-display concept under MIRA DUO). Historical records retain
+> those names for provenance.
+
+![Signet One enclosure](images/hero.png)
 
 > **Important:** Everything here has been checked automatically on the CAD
 > model and the exported STL files. There has been **no physical print, fit or
@@ -18,7 +24,7 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 
 | File | Contents |
 |---|---|
-| `scad/mira_one.scad` | Parametric OpenSCAD model (source of truth) |
+| `scad/signet_one.scad` | Parametric OpenSCAD model (source of truth) |
 | `stl/front_shell.stl` | Front shell, print-ready orientation (front face z = 0 on the bed) |
 | `stl/back_cover.stl` | Rear cover with battery tray, 3 display clamp posts, 4 alignment ribs, board retainers, vents, print-ready orientation (outside face on the bed) |
 | `scripts/build.sh` | Exports the two STL files from the SCAD model |
@@ -322,12 +328,12 @@ make clean                 # removes generated STL files (not images or sources)
 Individual parts directly with OpenSCAD:
 
 ```bash
-openscad -D 'part="front"'  -o front.stl  scad/mira_one.scad
-openscad -D 'part="back"'   -o back.stl   scad/mira_one.scad
-openscad -D 'part="assembly"' -o preview.png scad/mira_one.scad   # preview
+openscad -D 'part="front"'  -o front.stl  scad/signet_one.scad
+openscad -D 'part="back"'   -o back.stl   scad/signet_one.scad
+openscad -D 'part="assembly"' -o preview.png scad/signet_one.scad   # preview
 ```
 
-Useful parameters at the top of `scad/mira_one.scad`:
+Useful parameters at the top of `scad/signet_one.scad`:
 
 | Parameter | Effect |
 |---|---|
@@ -349,13 +355,14 @@ probes are in `tests/test_case.py`.
 
 ## Verification (latest run)
 
-Run on 2026-12-21 in this environment (OpenSCAD 2021.01):
+Run on 2026-12-23 in this environment (OpenSCAD 2021.01, regenerated after
+the Signet One rebrand):
 
 - `python3 scripts/check.py --all`: both STL files **OK** – each is watertight,
   a single component, with no open/non-manifold edges or orientation errors:
-  - `front_shell.stl`: 7,196 triangles, volume 34.19 cm³, bbox
+  - `front_shell.stl`: 8,224 triangles, volume 34.19 cm³, bbox
     [−34, −48, 0] … [34, 48, 21.6] mm
-  - `back_cover.stl`: 14,988 triangles, volume 20.75 cm³, bbox
+  - `back_cover.stl`: 16,016 triangles, volume 20.74 cm³, bbox
     [−33.85, −47.85, 0] … [33.85, 47.85, 20.05] mm
 - `make test`: **21 of 21 tests passed** (exports, display aperture/ring, ESP
   and PWR carriers, USB openings, CNC Kitchen insert bores, battery hold posts,
@@ -363,7 +370,10 @@ Run on 2026-12-21 in this environment (OpenSCAD 2021.01):
   posts, rear-cover board retainers and alignment ribs, ESP vents, clear tab
   space, bounding boxes).
 - `make render`: four preview images generated in `images/` and inspected
-  visually, including the 2600 × 1866 labeled exploded assembly diagram.
+  visually, including the 2600 × 1866 labeled Signet One exploded assembly
+  diagram. The wider "SIGNET" deboss fits both faces: approximately 18.9 mm
+  wide on the front and 21.4 mm wide on the rear, clear of the screw bosses and
+  rounded corners.
 
 **Not tested / limitations:**
 

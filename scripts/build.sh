@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Export the two print-ready STL files from scad/mira_one.scad.
+# Export the two print-ready STL files from scad/signet_one.scad.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCAD="$ROOT/scad/mira_one.scad"
+SCAD="$ROOT/scad/signet_one.scad"
 OUT="$ROOT/stl"
 OPENSCAD="${OPENSCAD:-openscad}"
 
@@ -21,7 +21,7 @@ mkdir -p "$OUT"
 export_part() {
   local name="$1" selector="$2" target="$3" extra="${4:-}"
   local log
-  log="$(mktemp /tmp/mira_build.XXXXXX.log)"
+  log="$(mktemp /tmp/signet_build.XXXXXX.log)"
   echo "==> $name (part=$selector${extra:+, $extra})"
   rm -f "$target"
   # shellcheck disable=SC2086
