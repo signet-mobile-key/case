@@ -89,9 +89,14 @@ Frames are written as `<anim>_0001.png …` (`<anim>` = `turntable` or
 runs `encode_webm.py`; `--encode-format webm|mp4|both` (default `both`) writes
 `<anim>.webm` (VP9) and/or `<anim>.mp4` (H.264) via Blender's bundled FFmpeg;
 local ffmpeg is not required. Each loop is 15 fps × N frames; `--frames N`
-sets the length. The turntable orbits 360° (seamless loop, 90 frames = 4°/frame);
-the exploded loop holds assembled (0–12%), eases apart along the real assembly
-axis (+Z), holds exploded (48–62%), then returns.
+sets the length. The turntable orbits 360° around the product centre `(x=0, z=0.0121 m)` in
+X/Z at constant camera distance (seamless loop, 90 frames = 4°/frame) so the
+product stays centered and constant-size throughout; the exploded loop holds
+assembled (0–12%), eases apart along the real assembly axis (+Z), holds
+exploded (48–62%), then returns. The display module's lower tab is inset
+0.02 mm in Z on both faces relative to the round PCB (and header/pins seat on
+the tab face), eliminating coplanar overlapping faces and z-fighting flicker
+in the exploded loop.
 
 ## Shot list
 
@@ -125,11 +130,11 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
 
 | Shot | Frame | Description |
 | --- | --- | --- |
-| `part_front_shell.png` | 4:3 | Front shell alone, 3/4 elevated: round aperture, SIGNET, top 5 V slot, layer walls. |
-| `part_front_shell_front.png` | 4:3 | Front shell alone, straight-on: aperture and SIGNET. |
-| `part_front_shell_usb.png` | 4:3 | Front shell alone, low 3/4: bottom USB-C slot. |
-| `part_back_cover_exterior.png` | 4:3 | Rear cover alone, exterior 3/4: SIGNET, screws holes, vents. |
-| `part_back_cover_interior.png` | 4:3 | Rear cover alone, interior 3/4: battery tray, clamp posts, retainers, ribs. |
+| `part_front_shell.png` | 4:3 | Front shell alone, 3/4 elevated (full shell framed with ~7% margin): round aperture, SIGNET, top 5 V slot, layer walls. |
+| `part_front_shell_front.png` | 4:3 | Front shell alone, straight-on (full shell framed): aperture and SIGNET. |
+| `part_front_shell_usb.png` | 4:3 | Front shell alone, low 3/4 (full shell framed): bottom USB-C slot. |
+| `part_back_cover_exterior.png` | 4:3 | Rear cover alone, exterior 3/4 (full shell framed): SIGNET, screw holes, vents. |
+| `part_back_cover_interior.png` | 4:3 | Rear cover alone, interior 3/4 (full shell + clamp posts framed): battery tray, clamp posts, retainers, ribs. |
 | `part_display.png` | 4:3 | GC9A01 display stand-in: round PCB + tab, 7-pin header, lens/screen. |
 | `part_esp32.png` | 4:3 | ESP32-S3 SuperMini stand-in: PCB, USB-C, antenna, pads, buttons. |
 | `part_battery.png` | 4:3 | 803040 LiPo stand-in: pouch, blue label wrap on both faces, printed label, leads. |
@@ -150,18 +155,22 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
   diode D1 beside it; 4× M3 countersunk screws at (±23, ±38) plus 4 brass
   heat-set inserts in the front-shell bosses.
 - **FDM print material** (`mat_print`): dark graphite/charcoal filament with
-  procedural layer lines stacked along the print axis Z: continuous sine
-  profile at 0.35 mm effective pitch with organic layer jitter (0.35 mm is a
-  realistic FDM layer height that still resolves on 24 mm side/bevel walls at
-  800–1600 px; at 0.2 mm the lines aliased below a pixel), dark crease /
-  bright bead colour ramp, ~1.9 mm (5–6 layer) macro extrusion banding,
-  roughness banding + blotches, sparse print blobs/zits (thresholded noise),
-  large-scale contamination mottling, micro-grain and stretched micro-scratches.
-  Because the STLs are in print orientation (front face / cover outside face on
-  the bed), layer ridges wrap the side, bevel, cavity and interior walls while
-  the flat bed faces carry only subtle micro/bed texture, as on a real print.
-  The layer profile is a sine (not a fract/sawtooth) so flat faces where Z is
-  constant never wrap into false blotches.
+  procedural bead layers stacked along the print axis Z at ~0.35 mm pitch
+  (realistic FDM layer height that still resolves on side/bevel walls at
+  800–1600 px). To avoid the synthetic periodic-stripe/moire look, the layer
+  phase is warped by three coherent noise fields (slow z-wobble across the
+  wall, finer ridge waviness, per-layer thickness jitter), the bead profile is
+  a continuous sine with a small asymmetric second harmonic and spatially
+  modulated ridge amplitude, and the colour ramp is soft (dark crease / muted
+  bead, no hard bands). Aperiodic horizontal flow smears, per-band tone
+  variation, roughness blotches, sparse print blobs/zits (thresholded noise),
+  large-scale contamination mottling, micro-grain and stretched micro-scratches
+  complete the surface. Because the STLs are in print orientation (front face /
+  cover outside face on the bed), ridges wrap the side, bevel, cavity and
+  interior walls while flat bed faces carry only subtle micro/bed texture.
+  The continuous profile also avoids fract/sawtooth blotches on flat faces
+  where Z is constant, and object-space coordinates keep the texture locked to
+  the parts during the exploded animation.
 - **Front shell** graphite blue-grey filament (sRGB ~0.17/0.18/0.20); **rear
   cover** darker charcoal blue-grey (~0.12/0.13/0.14), plus lowered specular
   level / no clearcoat so the plastic stays matte and dark under studio light.
@@ -200,32 +209,32 @@ The site uses PNG today; both formats are provided.
 
 ## Web motion loops
 
-Committed in `renders/web/loops/` (second web asset set; final/web stills are
-unchanged). Both loops are 800×800, 15 fps, 90 frames = **6.0 s**, rendered
-with the draft preset at 64 spp adaptive (threshold 0.04), no denoiser, same
-materials/backdrop/lighting as the final stills.
+Committed in `renders/web/loops/`. Both loops are 800×800, 15 fps, 90 frames
+= **6.0 s**, rendered with the draft preset at 64 spp adaptive (threshold
+0.04), no denoiser, same materials/backdrop/lighting as the final stills.
 
 | File | Codec / content | Size |
 | --- | --- | ---: |
-| `turntable.webm` | VP9 WebM, 90 frames, 15 fps, 6.0 s | 1723 KB |
-| `turntable.mp4` | H.264 MP4, 90 frames, 15 fps, 6.0 s | 1055 KB |
+| `turntable.webm` | VP9 WebM, 90 frames, 15 fps, 6.0 s | 1452 KB |
+| `turntable.mp4` | H.264 MP4, 90 frames, 15 fps, 6.0 s | 887 KB |
 | `turntable_poster.webp` | 800×800, frame 8 (3/4 front) WebP q88 | 34 KB |
-| `turntable_poster.png` | 800×800, frame 8 optimized PNG | 631 KB |
-| `exploded.webm` | VP9 WebM, 90 frames, 15 fps, 6.0 s | 1423 KB |
-| `exploded.mp4` | H.264 MP4, 90 frames, 15 fps, 6.0 s | 994 KB |
-| `exploded_poster.webp` | 800×800, frame 49 (fully exploded hold) WebP q88 | 59 KB |
-| `exploded_poster.png` | 800×800, frame 49 optimized PNG | 738 KB |
+| `turntable_poster.png` | 800×800, frame 8 optimized PNG | 641 KB |
+| `exploded.webm` | VP9 WebM, 90 frames, 15 fps, 6.0 s | 1345 KB |
+| `exploded.mp4` | H.264 MP4, 90 frames, 15 fps, 6.0 s | 940 KB |
+| `exploded_poster.webp` | 800×800, frame 49 (fully exploded hold) WebP q88 | 53 KB |
+| `exploded_poster.png` | 800×800, frame 49 optimized PNG | 721 KB |
 
 - Encoding uses Blender's bundled FFmpeg via `encode_webm.py` (`--format both`,
   VP9/H.264 CRF `MEDIUM`, GOP 12, no audio) — no system ffmpeg/ffprobe needed.
   Decode checks were done by loading/playing the encoded files back through
   Blender's VSE.
 - Render timings (rendered to `/tmp/opencode/loops/`, frames are scratch and
-  not committed): turntable 697 s, exploded 778 s (~24.6 min total sequential).
-  Each loop split local CPU frames 1–67 with remote host T500 CUDA frames 68–90
-  in 4 batches of ≤6 (`--remote-share 0.25 --remote-frame-batch 6`; the
-  current auto default would choose 0.60 for CUDA — see below), local
-  followed by remote merge; CUDA logged `DEVICE cuda: NVIDIA T500 (CUDA)`.
+  not committed): turntable 452 s, exploded 475 s (~15.5 min total sequential).
+  Each loop split local CPU frames 1–36 with remote host T500 CUDA frames 37–90
+  in 9 batches of ≤6 using the auto 0.60 CUDA share
+  (`--res 800x800 --samples 64 --remote --remote-frame-batch 6 --encode`), local
+  in parallel with remote batches followed by remote merge; CUDA logged
+  `DEVICE cuda: NVIDIA T500 (CUDA)`.
 - The exploded loop holds assembled (0–12%), eases apart, holds fully exploded
   (48–62%), and returns; its poster is taken from the exploded hold.
 
@@ -337,8 +346,9 @@ bash renders/render.sh draft 60 renders/drafts --anim exploded --remote --encode
 bash renders/render.sh final all renders/final --remote --device cpu
 ```
 
-The existing `renders/final/` and `renders/web/` outputs were rendered before
-CUDA support and are unchanged.
+The current `renders/final/` and `renders/web/` outputs (stills and loops) were
+re-rendered after the z-fighting, turntable-pivot, full-shell framing and FDM
+texture fixes using the local + remote host CUDA split (`--remote --web`).
 
 ## Re-rendering
 

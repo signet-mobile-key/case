@@ -310,9 +310,16 @@ def mat_simple(name, base_srgb, rough, metal=0.0, sheen=0.0, coat=0.0,
 
 
 def mat_print(name, base_srgb, layer=0.00035, roughness=0.46):
-    """FDM-printed plastic: 0.2 mm procedural layer lines along Z (sine of
-    z / layer with organic jitter), strong colour + roughness banding, sparse
-    print blobs/zits, micro grain and stretched scratches. Procedural, metres."""
+    """FDM-printed plastic: irregular ~0.35 mm bead layers along Z.
+
+    The layer phase is warped by three coherent noise fields (slow z-wobble
+    across the wall, finer ridge waviness, per-layer thickness jitter) so the
+    lines undulate and vary in spacing instead of forming a synthetic periodic
+    stripe/moire pattern.  Layer contrast and bump are soft, spatially
+    amplitude-modulated, and combined with aperiodic horizontal flow smears,
+    per-band tone variation, sparse zits, mottling and micro grain.  Flat bed
+    faces (constant Z) stay calm because the profile is continuous.
+    """
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -331,171 +338,190 @@ def mat_print(name, base_srgb, layer=0.00035, roughness=0.46):
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
 
-    # --- layer phase = z + organic jitter (waviness, slightly uneven layers)
-    jitter = nt.nodes.new("ShaderNodeTexNoise")
-    jitter.inputs["Scale"].default_value = 48.0
-    jitter.inputs["Detail"].default_value = 3.0
-    nt.links.new(tc.outputs["Object"], jitter.inputs["Vector"])
-    jmap = nt.nodes.new("ShaderNodeMapRange")
-    jmap.inputs["From Min"].default_value = 0.0
-    jmap.inputs["From Max"].default_value = 1.0
-    jmap.inputs["To Min"].default_value = -layer * 0.30
-    jmap.inputs["To Max"].default_value = layer * 0.30
-    nt.links.new(jitter.outputs["Fac"], jmap.inputs["Value"])
-    zadd = nt.nodes.new("ShaderNodeMath")
-    zadd.operation = "ADD"
-    nt.links.new(sep.outputs["Z"], zadd.inputs[0])
-    nt.links.new(jmap.outputs["Result"], zadd.inputs[1])
-    # continuous layer profile: sine of z/layer with organic jitter. (A
-    # sawtooth/fract discontinuity wraps on flat bed faces where z is
-    # constant and the jitter crosses zero, producing fake blotches.)
+    def map_range(sock, fmin, fmax, tmin, tmax, clamp=True):
+        n = nt.nodes.new("ShaderNodeMapRange")
+        n.inputs["From Min"].default_value = fmin
+        n.inputs["From Max"].default_value = fmax
+        n.inputs["To Min"].default_value = tmin
+        n.inputs["To Max"].default_value = tmax
+        n.clamp = clamp
+        nt.links.new(sock, n.inputs["Value"])
+        return n
+
+    def stretched_noise(scale, detail=3.0, rough=0.5, distort=0.0):
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = scale
+        nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+        n = nt.nodes.new("ShaderNodeTexNoise")
+        n.inputs["Scale"].default_value = 1.0
+        n.inputs["Detail"].default_value = detail
+        n.inputs["Roughness"].default_value = rough
+        if "Distortion" in n.inputs:
+            n.inputs["Distortion"].default_value = distort
+        nt.links.new(mp.outputs["Vector"], n.inputs["Vector"])
+        return n
+
+    def math_add(a, b):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = "ADD"
+        nt.links.new(a, n.inputs[0])
+        nt.links.new(b, n.inputs[1])
+        return n
+
+    def math_mul(a, b):
+        n = nt.nodes.new("ShaderNodeMath")
+        n.operation = "MULTIPLY"
+        nt.links.new(a, n.inputs[0])
+        nt.links.new(b, n.inputs[1])
+        return n
+
+    # --- warped layer coordinate: z + slow wobble + fine waviness + jitter
+    wob_coarse = stretched_noise((55.0, 55.0, 20.0), detail=3.0, rough=0.52)
+    wob1 = map_range(wob_coarse.outputs["Fac"], 0.0, 1.0,
+                     -layer * 0.38, layer * 0.38)
+    wob_fine = stretched_noise((180.0, 180.0, 55.0), detail=3.0, rough=0.55)
+    wob2 = map_range(wob_fine.outputs["Fac"], 0.0, 1.0,
+                     -layer * 0.20, layer * 0.20)
+    jitter = stretched_noise((14.0, 14.0, 1050.0), detail=2.0, rough=0.55)
+    jit = map_range(jitter.outputs["Fac"], 0.0, 1.0,
+                    -layer * 0.28, layer * 0.28)
+    zadd1 = math_add(sep.outputs["Z"], wob1.outputs["Result"])
+    zadd2 = math_add(zadd1.outputs["Value"], wob2.outputs["Result"])
+    zadd3 = math_add(zadd2.outputs["Value"], jit.outputs["Result"])
+
+    # continuous bead profile (sine, never wraps on flat bed faces)
     phase = nt.nodes.new("ShaderNodeMath")
     phase.operation = "MULTIPLY"
     phase.inputs[1].default_value = 2.0 * math.pi / layer
-    nt.links.new(zadd.outputs["Value"], phase.inputs[0])
+    nt.links.new(zadd3.outputs["Value"], phase.inputs[0])
     sine = nt.nodes.new("ShaderNodeMath")
     sine.operation = "SINE"
     nt.links.new(phase.outputs["Value"], sine.inputs[0])
-    band = nt.nodes.new("ShaderNodeMapRange")
-    band.inputs["From Min"].default_value = -1.0
-    band.inputs["From Max"].default_value = 1.0
-    band.inputs["To Min"].default_value = 0.0
-    band.inputs["To Max"].default_value = 1.0
-    nt.links.new(sine.outputs["Value"], band.inputs["Value"])
+    # small second harmonic: slightly asymmetric bead / sharper crease
+    ph2 = nt.nodes.new("ShaderNodeMath")
+    ph2.operation = "MULTIPLY_ADD"
+    ph2.inputs[1].default_value = 2.0
+    ph2.inputs[2].default_value = 1.1
+    nt.links.new(phase.outputs["Value"], ph2.inputs[0])
+    sine2 = nt.nodes.new("ShaderNodeMath")
+    sine2.operation = "SINE"
+    nt.links.new(ph2.outputs["Value"], sine2.inputs[0])
+    hw = nt.nodes.new("ShaderNodeMath")
+    hw.operation = "MULTIPLY_ADD"
+    hw.inputs[1].default_value = 0.10
+    nt.links.new(sine2.outputs["Value"], hw.inputs[0])
+    nt.links.new(sine.outputs["Value"], hw.inputs[2])
+    band = map_range(hw.outputs["Value"], -1.0, 1.0, 0.0, 1.0)
+
+    # spatially varying ridge amplitude: some areas calmer / smoother
+    amp_noise = stretched_noise((34.0, 34.0, 34.0), detail=3.0, rough=0.55)
+    amp = map_range(amp_noise.outputs["Fac"], 0.22, 0.78, 0.55, 1.0)
+    bsub = nt.nodes.new("ShaderNodeMath")
+    bsub.operation = "SUBTRACT"
+    bsub.inputs[1].default_value = 0.5
+    nt.links.new(band.outputs["Result"], bsub.inputs[0])
+    bmul = math_mul(bsub.outputs["Value"], amp.outputs["Result"])
+    badd = nt.nodes.new("ShaderNodeMath")
+    badd.operation = "ADD"
+    badd.inputs[1].default_value = 0.5
+    nt.links.new(bmul.outputs["Value"], badd.inputs[0])
+
+    # --- soft crease/bead colour ramp (calm contrast, no hard stripes)
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "B_SPLINE"
+    stops = (
+        (0.00, 0.78),
+        (0.28, 0.92),
+        (0.58, 1.03),
+        (0.84, 1.12),
+        (1.00, 1.05),
+    )
+    e = ramp.color_ramp.elements
+    e[0].position = stops[0][0]
+    e[0].color = (base[0] * stops[0][1], base[1] * stops[0][1],
+                  base[2] * stops[0][1], 1.0)
+    e[1].position = stops[-1][0]
+    e[1].color = (base[0] * stops[-1][1], base[1] * stops[-1][1],
+                  base[2] * stops[-1][1], 1.0)
+    for pos, k in stops[1:-1]:
+        el = e.new(pos)
+        el.color = (base[0] * k, base[1] * k, base[2] * k, 1.0)
+    nt.links.new(badd.outputs["Value"], ramp.inputs["Fac"])
+
+    # --- aperiodic horizontal flow smears (replaces periodic macro sine)
+    flow = stretched_noise((18.0, 18.0, 320.0), detail=4.0, rough=0.58,
+                           distort=0.15)
+    flow_map = map_range(flow.outputs["Fac"], 0.28, 0.72, 0.93, 1.06)
+    # per-layer-ish tone variation, broken up along X/Y
+    tone = stretched_noise((10.0, 10.0, 900.0), detail=2.0, rough=0.5)
+    tone_map = map_range(tone.outputs["Fac"], 0.30, 0.70, 0.945, 1.05)
+    # large-scale contamination mottling
+    mottle = stretched_noise((42.0, 42.0, 42.0), detail=4.0, rough=0.55)
+    mmap = map_range(mottle.outputs["Fac"], 0.30, 0.70, 0.955, 1.045)
 
     # --- sparse print blobs / zits: thresholded noise mask
-    blob_noise = nt.nodes.new("ShaderNodeTexNoise")
-    blob_noise.inputs["Scale"].default_value = 850.0
-    blob_noise.inputs["Detail"].default_value = 4.0
-    blob_noise.inputs["Roughness"].default_value = 0.55
-    nt.links.new(tc.outputs["Object"], blob_noise.inputs["Vector"])
-    blob_mask = nt.nodes.new("ShaderNodeMapRange")
-    blob_mask.inputs["From Min"].default_value = 0.70
-    blob_mask.inputs["From Max"].default_value = 0.80
-    blob_mask.inputs["To Min"].default_value = 0.0
-    blob_mask.inputs["To Max"].default_value = 1.0
-    blob_mask.clamp = True
-    nt.links.new(blob_noise.outputs["Fac"], blob_mask.inputs["Value"])
+    blob_noise = stretched_noise((850.0, 850.0, 850.0), detail=4.0,
+                                 rough=0.55)
+    blob_mask = map_range(blob_noise.outputs["Fac"], 0.72, 0.82, 0.0, 1.0)
 
-    # --- colour banding (strong but calm) + large-scale mottling
-    ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.interpolation = "EASE"
-    ramp.color_ramp.interpolation = "B_SPLINE"
-    ramp.color_ramp.elements[0].position = 0.04
-    ramp.color_ramp.elements[0].color = (base[0] * 0.42, base[1] * 0.42, base[2] * 0.42, 1.0)
-    ramp.color_ramp.elements[1].position = 0.96
-    ramp.color_ramp.elements[1].color = (base[0] * 1.30, base[1] * 1.30, base[2] * 1.30, 1.0)
-    mid = ramp.color_ramp.elements.new(0.26)
-    mid.color = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
-    hi = ramp.color_ramp.elements.new(0.68)
-    hi.color = (base[0] * 1.58, base[1] * 1.58, base[2] * 1.58, 1.0)
-    nt.links.new(band.outputs["Result"], ramp.inputs["Fac"])
-    mottle = nt.nodes.new("ShaderNodeTexNoise")
-    mottle.inputs["Scale"].default_value = 42.0
-    mottle.inputs["Detail"].default_value = 4.0
-    mottle.inputs["Roughness"].default_value = 0.55
-    nt.links.new(tc.outputs["Object"], mottle.inputs["Vector"])
-    mmap = nt.nodes.new("ShaderNodeMapRange")
-    mmap.inputs["From Min"].default_value = 0.30
-    mmap.inputs["From Max"].default_value = 0.70
-    mmap.inputs["To Min"].default_value = 0.955
-    mmap.inputs["To Max"].default_value = 1.045
-    nt.links.new(mottle.outputs["Fac"], mmap.inputs["Value"])
-    # macro banding: ~1.1 mm (5-6 layer) extrusion variation, readable on
-    # side/bevel walls in full-size product shots where single 0.2 mm layers
-    # are near the pixel pitch
-    macro_phase = nt.nodes.new("ShaderNodeMath")
-    macro_phase.operation = "MULTIPLY"
-    macro_phase.inputs[1].default_value = 2.0 * math.pi / (layer * 5.5)
-    nt.links.new(zadd.outputs["Value"], macro_phase.inputs[0])
-    macro_sin = nt.nodes.new("ShaderNodeMath")
-    macro_sin.operation = "SINE"
-    nt.links.new(macro_phase.outputs["Value"], macro_sin.inputs[0])
-    macro_map = nt.nodes.new("ShaderNodeMapRange")
-    macro_map.inputs["From Min"].default_value = -1.0
-    macro_map.inputs["From Max"].default_value = 1.0
-    macro_map.inputs["To Min"].default_value = 0.86
-    macro_map.inputs["To Max"].default_value = 1.13
-    nt.links.new(macro_sin.outputs["Value"], macro_map.inputs["Value"])
-    mix0 = nt.nodes.new("ShaderNodeMixRGB")
-    mix0.blend_type = "MULTIPLY"
-    mix0.inputs["Fac"].default_value = 1.0
-    nt.links.new(ramp.outputs["Color"], mix0.inputs["Color1"])
-    nt.links.new(macro_map.outputs["Result"], mix0.inputs["Color2"])
-    mix = nt.nodes.new("ShaderNodeMixRGB")
-    mix.blend_type = "MULTIPLY"
-    mix.inputs["Fac"].default_value = 1.0
-    nt.links.new(mix0.outputs["Color"], mix.inputs["Color1"])
-    nt.links.new(mmap.outputs["Result"], mix.inputs["Color2"])
-    # blobs are slightly darker (dusty filament)
+    def tint_mul(color_sock, fac_sock):
+        mx = nt.nodes.new("ShaderNodeMixRGB")
+        mx.blend_type = "MULTIPLY"
+        mx.inputs["Fac"].default_value = 1.0
+        nt.links.new(color_sock, mx.inputs["Color1"])
+        nt.links.new(fac_sock, mx.inputs["Color2"])
+        return mx
+
+    mix1 = tint_mul(ramp.outputs["Color"], flow_map.outputs["Result"])
+    mix2 = tint_mul(mix1.outputs["Color"], tone_map.outputs["Result"])
+    mix3 = tint_mul(mix2.outputs["Color"], mmap.outputs["Result"])
     blob_dark = nt.nodes.new("ShaderNodeMixRGB")
     blob_dark.blend_type = "MIX"
     blob_dark.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
-    blob_dark.inputs["Color2"].default_value = (0.50, 0.50, 0.50, 1.0)
+    blob_dark.inputs["Color2"].default_value = (0.58, 0.58, 0.58, 1.0)
     nt.links.new(blob_mask.outputs["Result"], blob_dark.inputs["Fac"])
-    blob_col = nt.nodes.new("ShaderNodeMixRGB")
-    blob_col.blend_type = "MULTIPLY"
-    blob_col.inputs["Fac"].default_value = 1.0
-    nt.links.new(mix.outputs["Color"], blob_col.inputs["Color1"])
-    nt.links.new(blob_dark.outputs["Color"], blob_col.inputs["Color2"])
+    blob_col = tint_mul(mix3.outputs["Color"], blob_dark.outputs["Color"])
     nt.links.new(blob_col.outputs["Color"], bsdf.inputs["Base Color"])
 
-    # --- roughness: broad blotches + layer variation + blobs rougher
-    rnoise = nt.nodes.new("ShaderNodeTexNoise")
-    rnoise.inputs["Scale"].default_value = 420.0
-    rnoise.inputs["Detail"].default_value = 6.0
-    rnoise.inputs["Roughness"].default_value = 0.55
-    nt.links.new(tc.outputs["Object"], rnoise.inputs["Vector"])
-    rmap = nt.nodes.new("ShaderNodeMapRange")
-    rmap.inputs["From Min"].default_value = 0.30
-    rmap.inputs["From Max"].default_value = 0.70
-    rmap.inputs["To Min"].default_value = roughness - 0.07
-    rmap.inputs["To Max"].default_value = roughness + 0.08
-    nt.links.new(rnoise.outputs["Fac"], rmap.inputs["Value"])
-    rband = nt.nodes.new("ShaderNodeMapRange")
-    rband.inputs["From Min"].default_value = 0.0
-    rband.inputs["From Max"].default_value = 1.0
-    rband.inputs["To Min"].default_value = -0.06
-    rband.inputs["To Max"].default_value = 0.06
-    nt.links.new(band.outputs["Result"], rband.inputs["Value"])
-    radd1 = nt.nodes.new("ShaderNodeMath")
-    radd1.operation = "ADD"
-    nt.links.new(rmap.outputs["Result"], radd1.inputs[0])
-    nt.links.new(rband.outputs["Result"], radd1.inputs[1])
+    # --- roughness: broad blotches + soft layer variation + blobs
+    rnoise = stretched_noise((380.0, 380.0, 380.0), detail=6.0, rough=0.55)
+    rmap = map_range(rnoise.outputs["Fac"], 0.30, 0.70,
+                     roughness - 0.065, roughness + 0.075)
+    rband = map_range(badd.outputs["Value"], 0.0, 1.0, -0.03, 0.03)
+    radd1 = math_add(rmap.outputs["Result"], rband.outputs["Result"])
     rblob = nt.nodes.new("ShaderNodeMath")
     rblob.operation = "MULTIPLY"
-    rblob.inputs[1].default_value = 0.14
+    rblob.inputs[1].default_value = 0.12
     nt.links.new(blob_mask.outputs["Result"], rblob.inputs[0])
-    radd2 = nt.nodes.new("ShaderNodeMath")
-    radd2.operation = "ADD"
-    nt.links.new(radd1.outputs["Value"], radd2.inputs[0])
-    nt.links.new(rblob.outputs["Value"], radd2.inputs[1])
+    radd2 = math_add(radd1.outputs["Value"], rblob.outputs["Value"])
     rclamp = nt.nodes.new("ShaderNodeClamp")
-    rclamp.inputs["Min"].default_value = 0.18
+    rclamp.inputs["Min"].default_value = 0.20
     rclamp.inputs["Max"].default_value = 0.92
     nt.links.new(radd2.outputs["Value"], rclamp.inputs["Value"])
     nt.links.new(rclamp.outputs["Result"], bsdf.inputs["Roughness"])
 
-    # --- bump chain: layer ridges -> blobs -> micro grain -> scratches
+    # --- bump chain: soft bead ridges -> flow smears -> blobs -> grain -> scratches
     bump1 = nt.nodes.new("ShaderNodeBump")
-    bump1.inputs["Strength"].default_value = 0.85
-    bump1.inputs["Distance"].default_value = 0.00011
-    nt.links.new(band.outputs["Result"], bump1.inputs["Height"])
+    bump1.inputs["Strength"].default_value = 0.72
+    bump1.inputs["Distance"].default_value = 0.00008
+    nt.links.new(badd.outputs["Value"], bump1.inputs["Height"])
+
+    bump_flow = nt.nodes.new("ShaderNodeBump")
+    bump_flow.inputs["Strength"].default_value = 0.18
+    bump_flow.inputs["Distance"].default_value = 0.00004
+    nt.links.new(flow.outputs["Fac"], bump_flow.inputs["Height"])
+    nt.links.new(bump1.outputs["Normal"], bump_flow.inputs["Normal"])
 
     bump_blob = nt.nodes.new("ShaderNodeBump")
-    bump_blob.inputs["Strength"].default_value = 0.55
-    bump_blob.inputs["Distance"].default_value = 0.00006
+    bump_blob.inputs["Strength"].default_value = 0.45
+    bump_blob.inputs["Distance"].default_value = 0.00005
     nt.links.new(blob_mask.outputs["Result"], bump_blob.inputs["Height"])
-    nt.links.new(bump1.outputs["Normal"], bump_blob.inputs["Normal"])
+    nt.links.new(bump_flow.outputs["Normal"], bump_blob.inputs["Normal"])
 
-    grain = nt.nodes.new("ShaderNodeTexNoise")
-    grain.inputs["Scale"].default_value = 1500.0
-    grain.inputs["Detail"].default_value = 8.0
-    grain.inputs["Roughness"].default_value = 0.62
-    nt.links.new(tc.outputs["Object"], grain.inputs["Vector"])
+    grain = stretched_noise((1500.0, 1500.0, 1500.0), detail=8.0, rough=0.62)
     bump2 = nt.nodes.new("ShaderNodeBump")
-    bump2.inputs["Strength"].default_value = 0.20
-    bump2.inputs["Distance"].default_value = 0.00002
+    bump2.inputs["Strength"].default_value = 0.18
+    bump2.inputs["Distance"].default_value = 0.000018
     nt.links.new(grain.outputs["Fac"], bump2.inputs["Height"])
     nt.links.new(bump_blob.outputs["Normal"], bump2.inputs["Normal"])
 
@@ -507,13 +533,12 @@ def mat_print(name, base_srgb, layer=0.00035, roughness=0.46):
     scratch.inputs["Detail"].default_value = 4.0
     nt.links.new(mp.outputs["Vector"], scratch.inputs["Vector"])
     bump3 = nt.nodes.new("ShaderNodeBump")
-    bump3.inputs["Strength"].default_value = 0.06
-    bump3.inputs["Distance"].default_value = 0.000015
+    bump3.inputs["Strength"].default_value = 0.05
+    bump3.inputs["Distance"].default_value = 0.000012
     nt.links.new(scratch.outputs["Fac"], bump3.inputs["Height"])
     nt.links.new(bump2.outputs["Normal"], bump3.inputs["Normal"])
     nt.links.new(bump3.outputs["Normal"], bsdf.inputs["Normal"])
     return m
-
 
 def mat_screen(name, ring_r=0.0084, ring_w=0.0009, dot_r=0.0022):
     """Dark glossy round display with a subtle emissive ring + dot glyph."""
@@ -726,12 +751,15 @@ def build_geometry():
     add_cyl("disp_lens", 0, DY, 1.2, 2.28, 17.8, m_glass_edge, group="display", groups=groups)
     add_cyl("disp_screen", 0, DY, 1.18, 1.205, 16.2, m_screen, group="display", groups=groups)
     add_cyl("disp_pcb", 0, DY, 2.4, 4.4, 19.0, m_pcb_blue, group="display", groups=groups)
-    add_box("disp_tab", -11.5, 11.5, DY - 26.5, DY - 14.0, 2.4, 4.4, m_pcb_blue,
+    # Tab is slightly inset in Z (0.02 mm each side) so its faces never lie
+    # coplanar with the round PCB faces where the two overlap (z-fighting);
+    # header and pins seat on the tab's rear face instead of the PCB plane.
+    add_box("disp_tab", -11.5, 11.5, DY - 26.5, DY - 14.0, 2.42, 4.38, m_pcb_blue,
             group="display", groups=groups)
-    add_box("disp_header", -8.9, 8.9, DY - 26.1, DY - 23.6, 4.4, 6.9, m_black,
+    add_box("disp_header", -8.9, 8.9, DY - 26.1, DY - 23.6, 4.38, 6.88, m_black,
             bevel=0.2, group="display", groups=groups)
     for i in range(-3, 4):
-        add_cyl("disp_pin_%d" % i, i * 2.54, DY - 24.85, 4.4, 6.95, 0.32, m_gold,
+        add_cyl("disp_pin_%d" % i, i * 2.54, DY - 24.85, 4.38, 6.93, 0.32, m_gold,
                 verts=16, group="display", groups=groups)
     # a few tiny SMD parts on the visible back of the round PCB
     for i, (px, py) in enumerate(((-13, 11), (-10, 14), (12, 12), (14, 5), (-14, 2))):
@@ -976,21 +1004,23 @@ SHOTS = {
         loc=(0.135, 0.100, -0.030), aim=(0.0, 0.008, 0.075), lens=58,
         explode=True, only=["battery", "back_cover"], aspect=CARD),
     # ---- 01 Hardware card assets: front shell
+    # Shell card shots reframed so the entire shell fits with ~7% vertical
+    # margin (lens/distance chosen from projected STL bounds; 4:3 cards).
     "part_front_shell": dict(
-        loc=(-0.100, 0.088, -0.145), aim=(0.0, 0.002, 0.010), lens=55,
+        loc=(-0.100, 0.088, -0.145), aim=(-0.0020, 0.0014, 0.0110), lens=46.4,
         only=["front_shell"], aspect=CARD),
     "part_front_shell_front": dict(
-        loc=(0.0, 0.016, -0.205), aim=(0.0, 0.002, 0.011), lens=60,
+        loc=(0.0, 0.016, -0.205), aim=(0.0000, 0.0001, 0.0109), lens=50.2,
         only=["front_shell"], aspect=CARD),
     "part_front_shell_usb": dict(
-        loc=(0.080, -0.043, -0.150), aim=(0.0, 0.040, 0.011), lens=52,
+        loc=(0.080, -0.043, -0.150), aim=(0.0008, 0.0390, 0.0119), lens=45.3,
         only=["front_shell"], aspect=CARD, lift=0.040),
     # ---- back cover exterior / interior
     "part_back_cover_exterior": dict(
-        loc=(0.100, 0.070, 0.160), aim=(0.0, 0.002, 0.023), lens=55,
+        loc=(0.100, 0.070, 0.160), aim=(0.0025, 0.0019, 0.0212), lens=43.8,
         only=["back_cover"], aspect=CARD),
     "part_back_cover_interior": dict(
-        loc=(-0.090, 0.082, -0.125), aim=(0.0, 0.011, 0.019), lens=55,
+        loc=(-0.090, 0.082, -0.125), aim=(-0.0048, 0.0051, 0.0193), lens=46.5,
         only=["back_cover"], aspect=CARD),
     # ---- electronics / hardware stand-ins
     "part_display": dict(
@@ -1114,12 +1144,16 @@ def fresh_anim_camera(scn, anim, nframes, tgt, groups, base_loc):
     cam = add_camera("cam_" + anim, (0, 0.05, -0.20), tgt, 50)
     scn.camera = cam
     if anim == "turntable":
-        tgt.location = (0.0, 0.002, 0.0115)
+        # Orbit around the product centre in X/Z (enclosing-box centre:
+        # x=0, z=(0+24.25)/2 mm, y=0), not around world origin, so camera
+        # distance and framing stay constant through the full 360 degrees.
+        tgt.location = (0.0, 0.000, 0.0121)
+        cx, cz = tgt.location.x, tgt.location.z
         cam.data.lens = 55
         r, h = 0.195, 0.072
         for i in range(1, nframes + 2):
             a = 2.0 * math.pi * (i - 1) / nframes
-            loc = (r * math.sin(a), h, -r * math.cos(a))
+            loc = (cx + r * math.sin(a), h, cz - r * math.cos(a))
             cam.location = loc
             cam.rotation_euler = look_quat(loc, tgt.location).to_euler()
             cam.keyframe_insert(data_path="location", frame=i)
