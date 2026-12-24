@@ -26,9 +26,12 @@
 #   --threads N               override Cycles CPU threads (both machines)
 #   --encode                  after an animation, encode WebM + poster
 #                             (uses Blender's built-in FFmpeg, no system ffmpeg)
+#   --web                     after stills, also write web-ready 1200 px
+#                             WebP + optimized PNG copies via make_web.py
+#   --web-dir DIR             destination for --web (default renders/web)
 #   -h | --help
 #
-# OUTDIR default: renders/drafts (draft) or renders/out (final).
+# OUTDIR default: renders/drafts (draft) or renders/final (final).
 #
 # Environment overrides:
 #   BLENDER, RENDER_REMOTE_HOST, RENDER_SSH_KEY, RENDER_REMOTE_BLENDER,
@@ -61,6 +64,8 @@ RES=""
 SAMPLES=""
 THREADS=""
 ENCODE=0
+WEB=0
+WEB_DIR=""
 SHOTS_OPT=""
 
 while [ $# -gt 0 ]; do
@@ -71,6 +76,8 @@ while [ $# -gt 0 ]; do
     --remote-batch) REMOTE_BATCH="$2"; shift 2 ;;
     --remote-frame-batch) REMOTE_FRAME_BATCH="$2"; shift 2 ;;
     --encode) ENCODE=1; shift ;;
+    --web) WEB=1; shift ;;
+    --web-dir) WEB_DIR="$2"; shift 2 ;;
     --anim) ANIM="$2"; shift 2 ;;
     --frames) FRAMES="$2"; shift 2 ;;
     --shots) SHOTS_OPT="$2"; shift 2 ;;
@@ -138,7 +145,7 @@ if [ -n "$SHOTS_OPT" ]; then
 fi
 
 if [ -z "$OUTDIR" ]; then
-  if [ "$QUALITY" = "draft" ]; then OUTDIR="$SCRIPT_DIR/drafts"; else OUTDIR="$SCRIPT_DIR/out"; fi
+  if [ "$QUALITY" = "draft" ]; then OUTDIR="$SCRIPT_DIR/drafts"; else OUTDIR="$SCRIPT_DIR/final"; fi
 fi
 mkdir -p "$OUTDIR"
 OUTDIR="$(cd "$OUTDIR" && pwd)"
@@ -523,6 +530,16 @@ run_stills() {
   done
   if [ "${#failed[@]}" -gt 0 ]; then
     echo "ERROR: missing output(s): ${failed[*]}" >&2; exit 1
+  fi
+  if [ "$WEB" = "1" ]; then
+    if [ -z "$WEB_DIR" ]; then WEB_DIR="$SCRIPT_DIR/web"; fi
+    if python3 "$SCRIPT_DIR/make_web.py" --src "$OUTDIR" --dst "$WEB_DIR" \
+         --shots "$(IFS=,; echo "${shots[*]}")" >"$LOG_DIR/web.log" 2>&1; then
+      tail -3 "$LOG_DIR/web.log" | sed 's/^/[render] /'
+    else
+      warn "web resize failed; log tail:"
+      tail -15 "$LOG_DIR/web.log" >&2 || true
+    fi
   fi
   log "stills done in $(( $(date +%s) - t0 ))s -> $OUTDIR (${#shots[@]} PNGs)"
 }

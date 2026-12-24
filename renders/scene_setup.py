@@ -17,7 +17,7 @@ Usage:
   blender -b -P renders/scene_setup.py -- [options]
 
 Options:
-  --quality draft|final     preset (draft 800px/32spp, final 1600px/192spp)
+  --quality draft|final     preset (draft 800px/48spp, final 1600px/256spp)
   --shots a,b,c|all         still shots (default: all)
   --anim turntable|exploded render an animation instead of stills
   --frames N                animation length in frames (default 120)
@@ -1175,7 +1175,7 @@ def main():
 
     presets = {
         "draft": {"long": 800, "samples": 48, "noise": 0.04},
-        "final": {"long": 1600, "samples": 192, "noise": 0.015},
+        "final": {"long": 1600, "samples": 256, "noise": 0.012},
     }
     p = presets[opts["quality"]]
     scn.cycles.samples = opts["samples"] or p["samples"]
