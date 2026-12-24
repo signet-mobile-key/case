@@ -27,6 +27,9 @@ Options:
   --res WxH                 override resolution (disables per-shot aspect)
   --samples N               override Cycles samples
   --threads N               override CPU thread count
+  --device cpu|cuda         Cycles device (default cpu). cuda requires a
+                            CUDA-capable GPU and a Blender build with CUDA
+                            (official binary); fails if no CUDA device exists
   --list-shots              print shot names (one per line) and exit
   --list-anims              print animation names and exit
 """
@@ -52,6 +55,7 @@ def parse_args():
         "res": None,
         "samples": None,
         "threads": None,
+        "device": "cpu",
         "anim": None,
         "frames": 120,
         "frame_start": 1,
@@ -63,7 +67,7 @@ def parse_args():
     while i < len(argv):
         a = argv[i]
         if a in ("--quality", "--shots", "--outdir", "--res", "--samples",
-                 "--threads", "--anim", "--frames", "--frame-start",
+                 "--threads", "--device", "--anim", "--frames", "--frame-start",
                  "--frame-end") and i + 1 >= len(argv):
             raise SystemExit("Missing value for %s" % a)
         if a == "--quality":
@@ -81,6 +85,8 @@ def parse_args():
             opts["samples"] = int(argv[i + 1]); i += 2
         elif a == "--threads":
             opts["threads"] = int(argv[i + 1]); i += 2
+        elif a == "--device":
+            opts["device"] = argv[i + 1].lower(); i += 2
         elif a == "--anim":
             opts["anim"] = argv[i + 1]; i += 2
         elif a == "--frames":
@@ -99,6 +105,8 @@ def parse_args():
             raise SystemExit("Unknown argument: %s" % a)
     if opts["quality"] not in ("draft", "final"):
         raise SystemExit("--quality must be draft or final")
+    if opts["device"] not in ("cpu", "cuda"):
+        raise SystemExit("--device must be cpu or cuda")
     return opts
 
 
@@ -168,6 +176,39 @@ def reset_scene():
     scn.view_settings.exposure = 0.0
     scn.view_settings.gamma = 1.0
     scn.unit_settings.system = "METRIC"
+
+
+def configure_device(scn, device):
+    """Select the Cycles compute device. CPU leaves the scene untouched."""
+    if device == "cpu":
+        return
+    if device != "cuda":
+        raise SystemExit("--device must be cpu or cuda")
+    try:
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+    except Exception as exc:
+        raise SystemExit(
+            "ERROR: --device cuda requested, but the Cycles add-on preferences "
+            "are unavailable (%s)" % exc)
+    try:
+        prefs.compute_device_type = "CUDA"
+    except Exception as exc:
+        raise SystemExit(
+            "ERROR: --device cuda requested, but this Blender build does not "
+            "support CUDA (%s). Use the official Blender binary." % exc)
+    prefs.refresh_devices()
+    cuda_devs = [d for d in prefs.devices if d.type == "CUDA"]
+    if not cuda_devs:
+        found = ", ".join("%s (%s)" % (d.name, d.type) for d in prefs.devices)
+        raise SystemExit(
+            "ERROR: --device cuda requested, but no CUDA device is available "
+            "(found: %s). Check the NVIDIA driver and that Blender is the "
+            "official CUDA-enabled build." % (found or "none"))
+    for d in prefs.devices:
+        d.use = (d.type == "CUDA")
+    scn.cycles.device = "GPU"
+    print("DEVICE cuda: %s" % ", ".join(
+        "%s (%s)" % (d.name, d.type) for d in cuda_devs))
 
 
 # --------------------------------------------------------------------------
@@ -1169,6 +1210,7 @@ def main():
 
     t_start = time.time()
     reset_scene()
+    configure_device(bpy.context.scene, opts["device"])
     groups, base_loc, base_rot = build_geometry()
     tgt = build_studio()
     scn = bpy.context.scene
