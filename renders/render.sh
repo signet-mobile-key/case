@@ -15,7 +15,9 @@
 #                             majority; remote gets a small minority in small
 #                             batches. Falls back to local-only if remote is
 #                             unreachable or fails.
-#   --remote-share F          fraction of work sent to remote, 0..1 (default 0.20)
+#   --remote-share F          fraction of work sent to remote, 0..1 (default:
+#                             auto — 0.60 when remote resolves to CUDA, 0.20
+#                             when remote falls back to CPU)
 #   --remote-batch N          still shots per remote Blender job (default 2)
 #   --remote-frame-batch N    animation frames per remote Blender job (default 6)
 #   --anim NAME               turntable | exploded (animation mode)
@@ -44,8 +46,9 @@
 #   BLENDER_BIN (or BLENDER), RENDER_REMOTE_HOST, RENDER_SSH_KEY,
 #   RENDER_REMOTE_BLENDER (default: auto -> /opt/blender-4.3.2/blender then
 #   /usr/bin/blender on the remote host), LOCAL_DEVICE (cpu), REMOTE_DEVICE
-#   (auto|cpu|cuda, default auto), RENDER_REMOTE_SHARE (0.20),
-#   RENDER_REMOTE_BATCH (2), RENDER_REMOTE_FRAME_BATCH (6)
+#   (auto|cpu|cuda, default auto), RENDER_REMOTE_SHARE (unset = auto: 0.60
+#   CUDA / 0.20 CPU), RENDER_REMOTE_BATCH (2),
+#   RENDER_REMOTE_FRAME_BATCH (6)
 
 set -uo pipefail
 
@@ -57,7 +60,9 @@ SSH_KEY="${RENDER_SSH_KEY:-/path/to/private-key}"
 REMOTE_BLENDER="${RENDER_REMOTE_BLENDER:-}"
 LOCAL_DEVICE="${LOCAL_DEVICE:-cpu}"
 REMOTE_DEVICE="${REMOTE_DEVICE:-auto}"
-REMOTE_SHARE="${RENDER_REMOTE_SHARE:-0.20}"
+REMOTE_SHARE="${RENDER_REMOTE_SHARE:-}"
+REMOTE_SHARE_EXPLICIT=0
+if [ -n "$REMOTE_SHARE" ]; then REMOTE_SHARE_EXPLICIT=1; fi
 REMOTE_BATCH="${RENDER_REMOTE_BATCH:-2}"
 REMOTE_FRAME_BATCH="${RENDER_REMOTE_FRAME_BATCH:-6}"
 SSH_OPTS=(-i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new
@@ -87,7 +92,7 @@ while [ $# -gt 0 ]; do
     --blender) BLENDER="$2"; shift 2 ;;
     --device) DEVICE_OPT="$2"; shift 2 ;;
     --remote) REMOTE=1; shift ;;
-    --remote-share) REMOTE_SHARE="$2"; shift 2 ;;
+    --remote-share) REMOTE_SHARE="$2"; REMOTE_SHARE_EXPLICIT=1; shift 2 ;;
     --remote-batch) REMOTE_BATCH="$2"; shift 2 ;;
     --remote-frame-batch) REMOTE_FRAME_BATCH="$2"; shift 2 ;;
     --encode) ENCODE=1; shift ;;
@@ -135,7 +140,8 @@ esac
 case "$ENCODE_FORMAT" in webm|mp4|both) ;; *)
   echo "ERROR: --encode-format must be webm, mp4 or both (got '$ENCODE_FORMAT')" >&2; exit 2 ;;
 esac
-if ! awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s ~ /^[0-9]*\.?[0-9]+$/ && s+0>=0 && s+0<=1)}'; then
+if [ "$REMOTE_SHARE_EXPLICIT" = "1" ] && \
+   ! awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s ~ /^[0-9]*\.?[0-9]+$/ && s+0>=0 && s+0<=1)}'; then
   echo "ERROR: --remote-share / RENDER_REMOTE_SHARE must be a fraction 0..1 (e.g. 0.2)" >&2; exit 2
 fi
 if ! [[ "$REMOTE_BATCH" =~ ^[0-9]+$ ]] || [ "$REMOTE_BATCH" -lt 1 ]; then
@@ -324,6 +330,26 @@ REMOTE_EOF
   done <<< "$out"
   [ -n "$REMOTE_BIN" ] || { warn "remote: could not resolve Blender binary"; return 1; }
   log "remote: blender=$REMOTE_BIN device=$REMOTE_DEVICE_SEL${REMOTE_DEVICES:+ ($REMOTE_DEVICES)}"
+  if [ "$REMOTE_SHARE_EXPLICIT" = "1" ]; then
+    log "remote share: $REMOTE_SHARE (explicit)"
+  elif [ "$REMOTE_DEVICE_SEL" = "cuda" ]; then
+    # Measured throughput: T500 CUDA ~6.7 s/frame, local CPU ~10.3 s/frame
+    # -> balanced split is ~6.7/(6.7+10.3) = ~40% local / ~60% remote.
+    REMOTE_SHARE="0.60"
+    log "remote share: 0.60 (auto: CUDA remote ~6.7 s/frame vs local ~10.3 s/frame)"
+  else
+    # CPU-only remote is slower than local: keep it as a small helper.
+    REMOTE_SHARE="0.20"
+    log "remote share: 0.20 (auto: remote CPU fallback is slower than local)"
+  fi
+}
+
+remote_share_enabled() {
+  if [ "$REMOTE_SHARE_EXPLICIT" = "1" ]; then
+    awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s+0>0)}'
+  else
+    return 0
+  fi
 }
 
 remote_stage() {
@@ -450,7 +476,7 @@ run_animation() {
   local t0
   t0=$(date +%s)
 
-  if [ "$REMOTE" = "1" ] && awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s+0>0)}'; then
+  if [ "$REMOTE" = "1" ] && remote_share_enabled; then
     if remote_available; then
       log "remote: $REMOTE_HOST reachable, staging project"
       if ! remote_stage; then
@@ -577,7 +603,7 @@ run_stills() {
   fi
   log "stills: ${#shots[@]} shot(s), quality=$QUALITY, local_device=$LOCAL_DEVICE, out=$OUTDIR"
 
-  if [ "$REMOTE" = "1" ] && awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s+0>0)}'; then
+  if [ "$REMOTE" = "1" ] && remote_share_enabled; then
     if remote_available; then
       log "remote: $REMOTE_HOST reachable, staging project"
       if ! remote_stage; then

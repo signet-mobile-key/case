@@ -223,29 +223,42 @@ materials/backdrop/lighting as the final stills.
 - Render timings (rendered to `/tmp/opencode/loops/`, frames are scratch and
   not committed): turntable 697 s, exploded 778 s (~24.6 min total sequential).
   Each loop split local CPU frames 1–67 with remote host T500 CUDA frames 68–90
-  in 4 batches of ≤6 (`--remote-share 0.25 --remote-frame-batch 6`), local
+  in 4 batches of ≤6 (`--remote-share 0.25 --remote-frame-batch 6`; the
+  current auto default would choose 0.60 for CUDA — see below), local
   followed by remote merge; CUDA logged `DEVICE cuda: NVIDIA T500 (CUDA)`.
 - The exploded loop holds assembled (0–12%), eases apart, holds fully exploded
   (48–62%), and returns; its poster is taken from the exploded hold.
 
 ## Remote render slave (remote host)
 
-`--remote` enables splitting across this machine and the remote host. The local
-machine is much faster than the remote host, so **local renders the majority and
-the remote host gets only a modest minority (~20% by default) in small per-job
-batches**; the split ratio and batch sizes are configurable:
+`--remote` enables splitting across this machine and the remote host. The split
+default is now **device-aware**: after probing the remote host, CUDA runs give
+the remote ~60% of the work, while CPU-only remote falls back to ~20%. Work
+is still sent in small per-job batches:
 
 | Knob | CLI option | Env var | Default | Meaning |
 | --- | --- | --- | --- | --- |
-| Share | `--remote-share F` | `RENDER_REMOTE_SHARE` | `0.20` | Fraction (0..1) of shots/frames sent to remote. `0` disables remote. |
+| Share | `--remote-share F` | `RENDER_REMOTE_SHARE` | auto: `0.60` CUDA / `0.20` CPU | Fraction (0..1) of shots/frames sent to remote. `0` disables remote. Explicit value wins. |
 | Still batch | `--remote-batch N` | `RENDER_REMOTE_BATCH` | `2` | Still shots per remote Blender invocation. |
 | Frame batch | `--remote-frame-batch N` | `RENDER_REMOTE_FRAME_BATCH` | `6` | Animation frames per remote Blender invocation. |
 
+**Measured throughput** (800×800, 64 spp animation frames): local CPU (13
+cores) **~10.3 s/frame**, remote host remote GPU CUDA **~6.7 s/frame**. The
+balanced split is `6.7 / (6.7 + 10.3) ≈ 0.60` remote / 0.40 local, so the
+script picks `0.60` when the remote resolves to CUDA. If the remote host falls
+back to CPU (no CUDA / Debian Blender), it is slower than local, so the script
+picks `0.20`. The choice happens right after `remote_resolve` and is logged,
+e.g. `remote share: 0.60 (auto: CUDA remote ~6.7 s/frame vs local ~10.3 s/frame)`
+or `remote share: 0.20 (auto: remote CPU fallback is slower than local)`.
+Passing `--remote-share F` or setting `RENDER_REMOTE_SHARE=F` overrides the
+auto value (`remote share: F (explicit)`); `0` still disables remote entirely.
+
 ```bash
-# 20% of work to the remote host (default), 2 shots / 6 frames per remote job
+# Auto share (0.60 on T500 CUDA, 0.20 if remote falls back to CPU),
+# 2 shots / 6 frames per remote job
 bash renders/render.sh final all renders/out --remote
-# Tune explicitly (e.g. 15% share, 1-shot batches, 4-frame batches)
-bash renders/render.sh final all renders/out --remote --remote-share 0.15 \
+# Override explicitly (e.g. 25% share, 1-shot batches, 4-frame batches)
+bash renders/render.sh final all renders/out --remote --remote-share 0.25 \
   --remote-batch 1 --remote-frame-batch 4
 # Or via environment
 RENDER_REMOTE_SHARE=0.25 RENDER_REMOTE_BATCH=2 \
@@ -306,9 +319,11 @@ CUDA is optional and **off by default**; CPU behaviour is unchanged.
   defaults to the official binary + CUDA automatically when available and
   falls back to CPU gracefully.
 - **Benchmark (remote host remote GPU)**: final hero 1600×1600 / 256 spp took
-  **105 s** on CUDA vs **157.5 s** on CPU (~1.5×); draft hero ~6.6 s on CUDA.
-  The T500 helps most on the final/long animation frames. Official Blender
-  has the same lack of OpenImageDenoise as the Debian build.
+  **105 s** on CUDA vs **157.5 s** on CPU (~1.5×); draft hero ~6.6 s on CUDA;
+  800×800 / 64 spp animation frames ~6.7 s/frame on CUDA vs ~10.3 s/frame on
+  the local 13-core CPU (which is why `--remote` now auto-selects a 0.60
+  remote share for CUDA). Official Blender has the same lack of
+  OpenImageDenoise as the Debian build.
 
 ```bash
 # Local CUDA (official Blender build required; fails clearly if no GPU)
