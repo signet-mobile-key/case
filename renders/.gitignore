@@ -1,8 +1,9 @@
-# Generated render outputs (drafts, raw finals, animation frames, video)
-drafts/
-out/
-final/
-*.webm
+# Generated render outputs (drafts, raw finals, animation frame/video scratch)
+/drafts/
+/out/
+/final/
+/loops/
+/frames/
 *.blend1
 __pycache__/
 *.pyc

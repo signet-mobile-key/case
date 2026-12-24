@@ -30,8 +30,9 @@
 #                             otherwise cpu). Local cuda fails clearly if no
 #                             CUDA device is available.
 #   --blender PATH            local Blender binary (implies BLENDER_BIN/BLENDER)
-#   --encode                  after an animation, encode WebM + poster
+#   --encode                  after an animation, encode loop + poster
 #                             (uses Blender's built-in FFmpeg, no system ffmpeg)
+#   --encode-format FMT       webm (VP9) | mp4 (H.264) | both (default both)
 #   --web                     after stills, also write web-ready 1200 px
 #                             WebP + optimized PNG copies via make_web.py
 #   --web-dir DIR             destination for --web (default renders/web)
@@ -74,6 +75,7 @@ RES=""
 SAMPLES=""
 THREADS=""
 ENCODE=0
+ENCODE_FORMAT="both"
 WEB=0
 WEB_DIR=""
 SHOTS_OPT=""
@@ -89,6 +91,7 @@ while [ $# -gt 0 ]; do
     --remote-batch) REMOTE_BATCH="$2"; shift 2 ;;
     --remote-frame-batch) REMOTE_FRAME_BATCH="$2"; shift 2 ;;
     --encode) ENCODE=1; shift ;;
+    --encode-format) ENCODE_FORMAT="$2"; shift 2 ;;
     --web) WEB=1; shift ;;
     --web-dir) WEB_DIR="$2"; shift 2 ;;
     --anim) ANIM="$2"; shift 2 ;;
@@ -128,6 +131,9 @@ case "$LOCAL_DEVICE" in cpu|cuda) ;; *)
 esac
 case "$REMOTE_DEVICE" in auto|cpu|cuda) ;; *)
   echo "ERROR: remote device must be auto, cpu or cuda (got '$REMOTE_DEVICE')" >&2; exit 2 ;;
+esac
+case "$ENCODE_FORMAT" in webm|mp4|both) ;; *)
+  echo "ERROR: --encode-format must be webm, mp4 or both (got '$ENCODE_FORMAT')" >&2; exit 2 ;;
 esac
 if ! awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s ~ /^[0-9]*\.?[0-9]+$/ && s+0>=0 && s+0<=1)}'; then
   echo "ERROR: --remote-share / RENDER_REMOTE_SHARE must be a fraction 0..1 (e.g. 0.2)" >&2; exit 2
@@ -520,20 +526,30 @@ run_animation() {
   fi
 
   mkdir -p "$OUTDIR"
-  cp -f "$(frame_file "$OUTDIR" "$anim" 1)" "$OUTDIR/${anim}_poster.png"
+  local poster_frame=1
+  if [ "$anim" = "exploded" ]; then
+    # frame ~55% is in the fully exploded hold (assembled hold is 0-12%,
+    # exploded hold 48-62%); more representative than the assembled frame 1
+    poster_frame=$(( frames * 55 / 100 ))
+    [ "$poster_frame" -lt 1 ] && poster_frame=1
+  fi
+  cp -f "$(frame_file "$OUTDIR" "$anim" "$poster_frame")" \
+    "$OUTDIR/${anim}_poster.png"
 
   if [ "$ENCODE" = "1" ]; then
-    log "encoding $OUTDIR/${anim}.webm with Blender VSE"
+    log "encoding $OUTDIR/${anim}.webm (format=$ENCODE_FORMAT) with Blender VSE"
     if "$BLENDER" -b -P "$SCRIPT_DIR/encode_webm.py" -- \
         --frames-dir "$OUTDIR" --prefix "$anim" --frames "$frames" \
-        --fps 15 --out "$OUTDIR/${anim}.webm" >"$LOG_DIR/encode.log" 2>&1; then
-      log "wrote $OUTDIR/${anim}.webm"
+        --fps 15 --out "$OUTDIR/${anim}.webm" \
+        --format "$ENCODE_FORMAT" >"$LOG_DIR/encode.log" 2>&1; then
+      grep -h '^ENCODED ' "$LOG_DIR/encode.log" | sed 's/^/[render] /' || true
+      log "loop(s) encoded ($ENCODE_FORMAT) in $OUTDIR"
     else
-      warn "WebM encoding failed; log tail:"
+      warn "loop encoding failed; log tail:"
       tail -15 "$LOG_DIR/encode.log" >&2 || true
     fi
   else
-    log "frames complete; pass --encode (or run encode_webm.py) for ${anim}.webm"
+    log "frames complete; pass --encode (or run encode_webm.py) for ${anim}.webm/.mp4"
   fi
   log "animation done in $(( $(date +%s) - t0 ))s -> $OUTDIR"
 }
