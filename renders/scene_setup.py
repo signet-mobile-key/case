@@ -124,14 +124,19 @@ FLOOR_Y = -48.1
 
 # Exploded pull-out along +Z (assembly axis), metres. Layers follow the SCAD
 # exploded preview: electronics layer, battery, cover, screws (cover + gap).
+# Layers separated along the assembly axis (+Z): 9 mm gaps from the shell
+# through the battery (shell 0..21.6 -> inserts 30.6..36.3 -> electronics
+# 45.3..57.0 -> battery 66.0..74.1 mm), then a wider 19 mm gap to the cover
+# (93.1..95.5) and 9 mm to the screws (104.5..112.5) so the battery cell is
+# not hidden behind the cover in the 3/4 exploded view.
 EXPLODE = {
-    "display": 0.032,
-    "esp": 0.032,
-    "pwr": 0.032,
-    "inserts": 0.006,
-    "battery": 0.064,
-    "back_cover": 0.096,
-    "screws": 0.110,
+    "inserts": 0.0158,
+    "display": 0.0441,
+    "esp": 0.0441,
+    "pwr": 0.0441,
+    "battery": 0.0522,
+    "back_cover": 0.0712,
+    "screws": 0.0883,
 }
 
 GROUPS = ("front_shell", "back_cover", "display", "esp", "pwr",
@@ -151,7 +156,7 @@ def reset_scene():
     scn.render.image_settings.color_mode = "RGB"
     scn.render.image_settings.color_depth = "8"
     scn.render.image_settings.compression = 40
-    scn.render.film_transparent = False
+    scn.render.film_transparent = True
     scn.render.use_file_extension = True
     scn.view_settings.view_transform = "AgX"
     for look in ("AgX - Base Contrast", "AgX - Medium High Contrast", "None"):
@@ -263,10 +268,10 @@ def mat_simple(name, base_srgb, rough, metal=0.0, sheen=0.0, coat=0.0,
     return m
 
 
-def mat_print(name, base_srgb, layer=0.0002, roughness=0.50):
-    """FDM-printed plastic: 0.2 mm procedural layer lines along Z (sin of
-    z / layer with organic jitter), colour + roughness banding, micro grain
-    and stretched scratches. All procedural, world-scale metres."""
+def mat_print(name, base_srgb, layer=0.00035, roughness=0.46):
+    """FDM-printed plastic: 0.2 mm procedural layer lines along Z (sine of
+    z / layer with organic jitter), strong colour + roughness banding, sparse
+    print blobs/zits, micro grain and stretched scratches. Procedural, metres."""
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -274,33 +279,35 @@ def mat_print(name, base_srgb, layer=0.0002, roughness=0.50):
     base = srgb_to_linear(base_srgb)
     bsdf.inputs["Roughness"].default_value = roughness
     if "Sheen Weight" in bsdf.inputs:
-        bsdf.inputs["Sheen Weight"].default_value = 0.05
+        bsdf.inputs["Sheen Weight"].default_value = 0.0
         bsdf.inputs["Sheen Roughness"].default_value = 0.55
     if "Coat Weight" in bsdf.inputs:
-        bsdf.inputs["Coat Weight"].default_value = 0.04
-        bsdf.inputs["Coat Roughness"].default_value = 0.3
+        bsdf.inputs["Coat Weight"].default_value = 0.0
     if "Specular IOR Level" in bsdf.inputs:
-        bsdf.inputs["Specular IOR Level"].default_value = 0.45
+        bsdf.inputs["Specular IOR Level"].default_value = 0.18
 
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs["Object"], sep.inputs["Vector"])
 
-    # --- layer phase = z + organic jitter (warping from thick blobs)
+    # --- layer phase = z + organic jitter (waviness, slightly uneven layers)
     jitter = nt.nodes.new("ShaderNodeTexNoise")
-    jitter.inputs["Scale"].default_value = 55.0
-    jitter.inputs["Detail"].default_value = 2.0
+    jitter.inputs["Scale"].default_value = 48.0
+    jitter.inputs["Detail"].default_value = 3.0
     nt.links.new(tc.outputs["Object"], jitter.inputs["Vector"])
     jmap = nt.nodes.new("ShaderNodeMapRange")
     jmap.inputs["From Min"].default_value = 0.0
     jmap.inputs["From Max"].default_value = 1.0
-    jmap.inputs["To Min"].default_value = -layer * 0.22
-    jmap.inputs["To Max"].default_value = layer * 0.22
+    jmap.inputs["To Min"].default_value = -layer * 0.30
+    jmap.inputs["To Max"].default_value = layer * 0.30
     nt.links.new(jitter.outputs["Fac"], jmap.inputs["Value"])
     zadd = nt.nodes.new("ShaderNodeMath")
     zadd.operation = "ADD"
     nt.links.new(sep.outputs["Z"], zadd.inputs[0])
     nt.links.new(jmap.outputs["Result"], zadd.inputs[1])
+    # continuous layer profile: sine of z/layer with organic jitter. (A
+    # sawtooth/fract discontinuity wraps on flat bed faces where z is
+    # constant and the jitter crosses zero, producing fake blotches.)
     phase = nt.nodes.new("ShaderNodeMath")
     phase.operation = "MULTIPLY"
     phase.inputs[1].default_value = 2.0 * math.pi / layer
@@ -315,53 +322,130 @@ def mat_print(name, base_srgb, layer=0.0002, roughness=0.50):
     band.inputs["To Max"].default_value = 1.0
     nt.links.new(sine.outputs["Value"], band.inputs["Value"])
 
-    # --- colour banding + large-scale mottling (plastic contamination)
+    # --- sparse print blobs / zits: thresholded noise mask
+    blob_noise = nt.nodes.new("ShaderNodeTexNoise")
+    blob_noise.inputs["Scale"].default_value = 850.0
+    blob_noise.inputs["Detail"].default_value = 4.0
+    blob_noise.inputs["Roughness"].default_value = 0.55
+    nt.links.new(tc.outputs["Object"], blob_noise.inputs["Vector"])
+    blob_mask = nt.nodes.new("ShaderNodeMapRange")
+    blob_mask.inputs["From Min"].default_value = 0.70
+    blob_mask.inputs["From Max"].default_value = 0.80
+    blob_mask.inputs["To Min"].default_value = 0.0
+    blob_mask.inputs["To Max"].default_value = 1.0
+    blob_mask.clamp = True
+    nt.links.new(blob_noise.outputs["Fac"], blob_mask.inputs["Value"])
+
+    # --- colour banding (strong but calm) + large-scale mottling
     ramp = nt.nodes.new("ShaderNodeValToRGB")
-    ramp.color_ramp.elements[0].position = 0.15
-    ramp.color_ramp.elements[0].color = (base[0] * 0.72, base[1] * 0.72, base[2] * 0.72, 1.0)
-    ramp.color_ramp.elements[1].position = 0.85
-    ramp.color_ramp.elements[1].color = (base[0] * 1.16, base[1] * 1.16, base[2] * 1.16, 1.0)
+    ramp.color_ramp.interpolation = "EASE"
+    ramp.color_ramp.interpolation = "B_SPLINE"
+    ramp.color_ramp.elements[0].position = 0.04
+    ramp.color_ramp.elements[0].color = (base[0] * 0.42, base[1] * 0.42, base[2] * 0.42, 1.0)
+    ramp.color_ramp.elements[1].position = 0.96
+    ramp.color_ramp.elements[1].color = (base[0] * 1.30, base[1] * 1.30, base[2] * 1.30, 1.0)
+    mid = ramp.color_ramp.elements.new(0.26)
+    mid.color = (base[0] * 0.82, base[1] * 0.82, base[2] * 0.82, 1.0)
+    hi = ramp.color_ramp.elements.new(0.68)
+    hi.color = (base[0] * 1.58, base[1] * 1.58, base[2] * 1.58, 1.0)
     nt.links.new(band.outputs["Result"], ramp.inputs["Fac"])
     mottle = nt.nodes.new("ShaderNodeTexNoise")
-    mottle.inputs["Scale"].default_value = 120.0
-    mottle.inputs["Detail"].default_value = 8.0
-    mottle.inputs["Roughness"].default_value = 0.65
+    mottle.inputs["Scale"].default_value = 42.0
+    mottle.inputs["Detail"].default_value = 4.0
+    mottle.inputs["Roughness"].default_value = 0.55
     nt.links.new(tc.outputs["Object"], mottle.inputs["Vector"])
+    mmap = nt.nodes.new("ShaderNodeMapRange")
+    mmap.inputs["From Min"].default_value = 0.30
+    mmap.inputs["From Max"].default_value = 0.70
+    mmap.inputs["To Min"].default_value = 0.955
+    mmap.inputs["To Max"].default_value = 1.045
+    nt.links.new(mottle.outputs["Fac"], mmap.inputs["Value"])
+    # macro banding: ~1.1 mm (5-6 layer) extrusion variation, readable on
+    # side/bevel walls in full-size product shots where single 0.2 mm layers
+    # are near the pixel pitch
+    macro_phase = nt.nodes.new("ShaderNodeMath")
+    macro_phase.operation = "MULTIPLY"
+    macro_phase.inputs[1].default_value = 2.0 * math.pi / (layer * 5.5)
+    nt.links.new(zadd.outputs["Value"], macro_phase.inputs[0])
+    macro_sin = nt.nodes.new("ShaderNodeMath")
+    macro_sin.operation = "SINE"
+    nt.links.new(macro_phase.outputs["Value"], macro_sin.inputs[0])
+    macro_map = nt.nodes.new("ShaderNodeMapRange")
+    macro_map.inputs["From Min"].default_value = -1.0
+    macro_map.inputs["From Max"].default_value = 1.0
+    macro_map.inputs["To Min"].default_value = 0.86
+    macro_map.inputs["To Max"].default_value = 1.13
+    nt.links.new(macro_sin.outputs["Value"], macro_map.inputs["Value"])
+    mix0 = nt.nodes.new("ShaderNodeMixRGB")
+    mix0.blend_type = "MULTIPLY"
+    mix0.inputs["Fac"].default_value = 1.0
+    nt.links.new(ramp.outputs["Color"], mix0.inputs["Color1"])
+    nt.links.new(macro_map.outputs["Result"], mix0.inputs["Color2"])
     mix = nt.nodes.new("ShaderNodeMixRGB")
     mix.blend_type = "MULTIPLY"
-    mix.inputs["Fac"].default_value = 0.75
-    nt.links.new(ramp.outputs["Color"], mix.inputs["Color1"])
-    nt.links.new(mottle.outputs["Color"], mix.inputs["Color2"])
-    nt.links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+    mix.inputs["Fac"].default_value = 1.0
+    nt.links.new(mix0.outputs["Color"], mix.inputs["Color1"])
+    nt.links.new(mmap.outputs["Result"], mix.inputs["Color2"])
+    # blobs are slightly darker (dusty filament)
+    blob_dark = nt.nodes.new("ShaderNodeMixRGB")
+    blob_dark.blend_type = "MIX"
+    blob_dark.inputs["Color1"].default_value = (1.0, 1.0, 1.0, 1.0)
+    blob_dark.inputs["Color2"].default_value = (0.50, 0.50, 0.50, 1.0)
+    nt.links.new(blob_mask.outputs["Result"], blob_dark.inputs["Fac"])
+    blob_col = nt.nodes.new("ShaderNodeMixRGB")
+    blob_col.blend_type = "MULTIPLY"
+    blob_col.inputs["Fac"].default_value = 1.0
+    nt.links.new(mix.outputs["Color"], blob_col.inputs["Color1"])
+    nt.links.new(blob_dark.outputs["Color"], blob_col.inputs["Color2"])
+    nt.links.new(blob_col.outputs["Color"], bsdf.inputs["Base Color"])
 
-    # --- roughness: broad blotches + layer variation
+    # --- roughness: broad blotches + layer variation + blobs rougher
     rnoise = nt.nodes.new("ShaderNodeTexNoise")
-    rnoise.inputs["Scale"].default_value = 200.0
-    rnoise.inputs["Detail"].default_value = 8.0
+    rnoise.inputs["Scale"].default_value = 420.0
+    rnoise.inputs["Detail"].default_value = 6.0
+    rnoise.inputs["Roughness"].default_value = 0.55
     nt.links.new(tc.outputs["Object"], rnoise.inputs["Vector"])
     rmap = nt.nodes.new("ShaderNodeMapRange")
-    rmap.inputs["From Min"].default_value = 0.32
-    rmap.inputs["From Max"].default_value = 0.68
-    rmap.inputs["To Min"].default_value = roughness - 0.10
-    rmap.inputs["To Max"].default_value = roughness + 0.12
+    rmap.inputs["From Min"].default_value = 0.30
+    rmap.inputs["From Max"].default_value = 0.70
+    rmap.inputs["To Min"].default_value = roughness - 0.07
+    rmap.inputs["To Max"].default_value = roughness + 0.08
     nt.links.new(rnoise.outputs["Fac"], rmap.inputs["Value"])
     rband = nt.nodes.new("ShaderNodeMapRange")
     rband.inputs["From Min"].default_value = 0.0
     rband.inputs["From Max"].default_value = 1.0
-    rband.inputs["To Min"].default_value = -0.035
-    rband.inputs["To Max"].default_value = 0.035
+    rband.inputs["To Min"].default_value = -0.06
+    rband.inputs["To Max"].default_value = 0.06
     nt.links.new(band.outputs["Result"], rband.inputs["Value"])
-    radd = nt.nodes.new("ShaderNodeMath")
-    radd.operation = "ADD"
-    nt.links.new(rmap.outputs["Result"], radd.inputs[0])
-    nt.links.new(rband.outputs["Result"], radd.inputs[1])
-    nt.links.new(radd.outputs["Value"], bsdf.inputs["Roughness"])
+    radd1 = nt.nodes.new("ShaderNodeMath")
+    radd1.operation = "ADD"
+    nt.links.new(rmap.outputs["Result"], radd1.inputs[0])
+    nt.links.new(rband.outputs["Result"], radd1.inputs[1])
+    rblob = nt.nodes.new("ShaderNodeMath")
+    rblob.operation = "MULTIPLY"
+    rblob.inputs[1].default_value = 0.14
+    nt.links.new(blob_mask.outputs["Result"], rblob.inputs[0])
+    radd2 = nt.nodes.new("ShaderNodeMath")
+    radd2.operation = "ADD"
+    nt.links.new(radd1.outputs["Value"], radd2.inputs[0])
+    nt.links.new(rblob.outputs["Value"], radd2.inputs[1])
+    rclamp = nt.nodes.new("ShaderNodeClamp")
+    rclamp.inputs["Min"].default_value = 0.18
+    rclamp.inputs["Max"].default_value = 0.92
+    nt.links.new(radd2.outputs["Value"], rclamp.inputs["Value"])
+    nt.links.new(rclamp.outputs["Result"], bsdf.inputs["Roughness"])
 
-    # --- bump chain: layer ridges -> micro grain -> faint scratches
+    # --- bump chain: layer ridges -> blobs -> micro grain -> scratches
     bump1 = nt.nodes.new("ShaderNodeBump")
-    bump1.inputs["Strength"].default_value = 0.55
-    bump1.inputs["Distance"].default_value = 0.00014
+    bump1.inputs["Strength"].default_value = 0.85
+    bump1.inputs["Distance"].default_value = 0.00011
     nt.links.new(band.outputs["Result"], bump1.inputs["Height"])
+
+    bump_blob = nt.nodes.new("ShaderNodeBump")
+    bump_blob.inputs["Strength"].default_value = 0.55
+    bump_blob.inputs["Distance"].default_value = 0.00006
+    nt.links.new(blob_mask.outputs["Result"], bump_blob.inputs["Height"])
+    nt.links.new(bump1.outputs["Normal"], bump_blob.inputs["Normal"])
 
     grain = nt.nodes.new("ShaderNodeTexNoise")
     grain.inputs["Scale"].default_value = 1500.0
@@ -369,10 +453,10 @@ def mat_print(name, base_srgb, layer=0.0002, roughness=0.50):
     grain.inputs["Roughness"].default_value = 0.62
     nt.links.new(tc.outputs["Object"], grain.inputs["Vector"])
     bump2 = nt.nodes.new("ShaderNodeBump")
-    bump2.inputs["Strength"].default_value = 0.22
-    bump2.inputs["Distance"].default_value = 0.00005
+    bump2.inputs["Strength"].default_value = 0.20
+    bump2.inputs["Distance"].default_value = 0.00002
     nt.links.new(grain.outputs["Fac"], bump2.inputs["Height"])
-    nt.links.new(bump1.outputs["Normal"], bump2.inputs["Normal"])
+    nt.links.new(bump_blob.outputs["Normal"], bump2.inputs["Normal"])
 
     mp = nt.nodes.new("ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (1.0, 1.0, 28.0)
@@ -382,8 +466,8 @@ def mat_print(name, base_srgb, layer=0.0002, roughness=0.50):
     scratch.inputs["Detail"].default_value = 4.0
     nt.links.new(mp.outputs["Vector"], scratch.inputs["Vector"])
     bump3 = nt.nodes.new("ShaderNodeBump")
-    bump3.inputs["Strength"].default_value = 0.07
-    bump3.inputs["Distance"].default_value = 0.00003
+    bump3.inputs["Strength"].default_value = 0.06
+    bump3.inputs["Distance"].default_value = 0.000015
     nt.links.new(scratch.outputs["Fac"], bump3.inputs["Height"])
     nt.links.new(bump2.outputs["Normal"], bump3.inputs["Normal"])
     nt.links.new(bump3.outputs["Normal"], bsdf.inputs["Normal"])
@@ -564,8 +648,8 @@ def build_geometry():
     stl_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "stl")
     front = import_stl(os.path.join(stl_dir, "front_shell.stl"), "front_shell")
     back = import_stl(os.path.join(stl_dir, "back_cover.stl"), "back_cover", flip=True)
-    m_front = mat_print("print_front", (0.32, 0.34, 0.37), roughness=0.47)
-    m_back = mat_print("print_back", (0.24, 0.255, 0.285), roughness=0.50)
+    m_front = mat_print("print_front", (0.168, 0.176, 0.196), roughness=0.50)
+    m_back = mat_print("print_back", (0.120, 0.126, 0.142), roughness=0.52)
     front.data.materials.append(m_front)
     back.data.materials.append(m_back)
     groups["front_shell"].append(front)
@@ -668,6 +752,14 @@ def build_geometry():
     add_text("bat_text", "803040  3.7V  1000mAh", 2.1,
              (0.0, M(15.05), M(13.785)), m_label_ink, extrude_mm=0.04,
              group="battery", groups=groups)
+    # matching wrap label on the rear face so the cell reads from rear angles too
+    add_box("bat_label_band_r", -19.95, 19.95, -4.15, 7.5, 21.85, 21.91, m_label,
+            group="battery", groups=groups)
+    add_box("bat_label_strip_r", -16.0, 16.0, 8.6, 21.5, 21.86, 21.91, m_label,
+            group="battery", groups=groups)
+    add_text("bat_text_r", "803040  3.7V  1000mAh", 2.1,
+             (0.0, M(15.05), M(21.93)), m_label_ink, rot=(0.0, 0.0, 0.0),
+             extrude_mm=0.04, group="battery", groups=groups)
     add_rod("bat_lead_red", (-6.0, -4.3, 19.8), (-6.0, -8.8, 19.8), 0.45, m_red,
             verts=16, group="battery", groups=groups)
     add_rod("bat_lead_blk", (-3.5, -4.3, 19.8), (-3.5, -8.8, 19.8), 0.45, m_wire,
@@ -700,64 +792,47 @@ def build_geometry():
 # Studio: cyclorama, world, lights
 # --------------------------------------------------------------------------
 
-def build_cyclorama():
-    """Seamless 360-degree studio cove (floor + quarter-round + wall)."""
-    import mathutils  # noqa: F401  (bpy provides mathutils)
-    floor_y = M(FLOOR_Y)
-    prof = []
-    # flat floor out to 0.95 m
-    for i in range(8):
-        r = 0.95 * i / 7.0
-        prof.append((r, floor_y))
-    # quarter-round cove radius 0.55 m, finely tessellated for a smooth gradient
-    for i in range(1, 25):
-        a = (math.pi / 2) * i / 24.0
-        prof.append((0.95 + 0.55 * math.sin(a),
-                     floor_y + 0.55 * (1.0 - math.cos(a))))
-    # vertical wall to 2.4 m above floor
-    for i in range(1, 5):
-        prof.append((1.50, floor_y + 0.55 + (2.4 + 0.55) * i / 4.0))
-
-    seg = 96
-    verts = []
-    faces = []
-    for s in range(seg):
-        th = 2.0 * math.pi * s / seg
-        ct, st = math.cos(th), math.sin(th)
-        for r, y in prof:
-            verts.append((r * ct, y, r * st))
-    n = len(prof)
-    for s in range(seg):
-        s2 = (s + 1) % seg
-        for i in range(n - 1):
-            a = s * n + i
-            b = s * n + i + 1
-            c = s2 * n + i + 1
-            d = s2 * n + i
-            faces.append((a, d, c, b))
-    mesh = bpy.data.meshes.new("cyclorama")
-    mesh.from_pydata(verts, [], faces)
-    mesh.update()
-    for p in mesh.polygons:
-        p.use_smooth = True
-    obj = bpy.data.objects.new("cyclorama", mesh)
-    link(obj)
-    m = mat_simple("backdrop_paper", (0.97, 0.98, 0.99), 0.68)
-    m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.2
-    obj.data.materials.append(m)
-    return obj
+def setup_compositor():
+    """Composite the transparent render over a seamless pale blueprint
+    backdrop (no horizon/band). Shadow-catcher floor contributes soft contact
+    shadows; the background colour is linear and tuned for AgX to land near
+    the site's #edf1f3 pale blue-grey."""
+    scn = bpy.context.scene
+    scn.use_nodes = True
+    nt = scn.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    bg = nt.nodes.new("CompositorNodeRGB")
+    bg.outputs[0].default_value = (4.30, 4.90, 5.35, 1.0)
+    ao = nt.nodes.new("CompositorNodeAlphaOver")
+    comp = nt.nodes.new("CompositorNodeComposite")
+    nt.links.new(bg.outputs[0], ao.inputs[1])
+    nt.links.new(rl.outputs["Image"], ao.inputs[2])
+    nt.links.new(ao.outputs[0], comp.inputs[0])
 
 
 def build_studio():
-    # --- world: soft pale-blueprint ambient
+    # --- world: cool ambient fill + soft reflections (not visible directly:
+    # film is transparent and the compositor supplies the seamless backdrop)
     w = bpy.data.worlds.new("StudioWorld")
     bpy.context.scene.world = w
     w.use_nodes = True
     bg = w.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.60, 0.64, 0.69, 1.0)
-    bg.inputs["Strength"].default_value = 0.80
+    bg.inputs["Color"].default_value = (0.50, 0.55, 0.63, 1.0)
+    bg.inputs["Strength"].default_value = 0.10
 
-    build_cyclorama()
+    # --- shadow-catcher floor: only soft shadows reach the composited sweep
+    bpy.ops.mesh.primitive_plane_add(size=8.0, location=(0.0, M(FLOOR_Y), 0.0),
+                                     rotation=(math.pi / 2.0, 0.0, 0.0))
+    floor = bpy.context.object
+    floor.name = "floor_shadow_catcher"
+    floor.data.materials.append(
+        mat_simple("floor_catcher", (0.72, 0.74, 0.76), 0.8))
+    floor.is_shadow_catcher = True
+    link(floor)
+
+    setup_compositor()
 
     tgt = bpy.data.objects.new("aim", None)
     tgt.empty_display_size = 0.01
@@ -777,16 +852,16 @@ def build_studio():
         o.rotation_euler = edge.to_track_quat("-Z", "Y").to_euler()
         return o
 
-    # Large soft front key, soft fill, overhead, and matching rear lights so
-    # front and rear product shots both sit in the same studio.
-    area_light("key_front", (-0.30, 0.32, -0.44), 0.60, 7.0, (1.0, 0.985, 0.96))
-    area_light("fill_front", (0.34, 0.10, -0.32), 0.55, 2.8, (0.96, 0.98, 1.0))
-    area_light("top_soft", (0.0, 0.62, 0.02), 0.95, 4.0, (1.0, 1.0, 1.0))
-    area_light("key_rear", (0.30, 0.28, 0.44), 0.55, 6.2, (0.98, 0.99, 1.0))
-    area_light("fill_rear", (-0.32, 0.10, 0.36), 0.55, 2.8, (0.96, 0.98, 1.0))
-    area_light("kick_front_low", (-0.32, -0.04, -0.20), 0.35, 1.1, (0.95, 0.97, 1.0))
-    area_light("kick_rear_low", (0.32, -0.04, 0.20), 0.35, 1.1, (0.95, 0.97, 1.0))
-    area_light("rim_side", (0.46, 0.16, 0.02), 0.40, 2.0, (1.0, 1.0, 1.0))
+    # Directional soft key from front-left, restrained fill, and strong rim
+    # lights behind/beside the product so graphite edges + layer ridges read.
+    area_light("key_front", (-0.48, 0.44, -0.34), 0.20, 10.0, (1.0, 0.978, 0.94))
+    area_light("fill_front", (0.40, 0.04, -0.24), 0.55, 0.30, (0.92, 0.96, 1.0))
+    area_light("top_soft", (0.02, 0.62, 0.02), 0.70, 0.8, (1.0, 1.0, 1.0))
+    area_light("rim_rear_right", (0.38, 0.22, 0.32), 0.22, 12.0, (0.96, 0.985, 1.0))
+    area_light("rim_rear_left", (-0.38, 0.14, 0.26), 0.26, 5.0, (0.95, 0.98, 1.0))
+    area_light("fill_rear", (0.34, 0.06, 0.34), 0.50, 0.35, (0.96, 0.98, 1.0))
+    area_light("kick_front_low", (-0.32, -0.10, -0.22), 0.28, 0.55, (0.95, 0.97, 1.0))
+    area_light("rim_side_right", (0.46, 0.24, -0.04), 0.20, 7.0, (1.0, 1.0, 1.0))
     return tgt
 
 
@@ -847,7 +922,7 @@ SHOTS = {
         aspect=1.0),
     # ---- exploded stack along +Z
     "exploded": dict(
-        loc=(-0.230, 0.096, -0.105), aim=(0.0, 0.002, 0.060), lens=56,
+        loc=(-0.499, 0.174, 0.300), aim=(0.0, 0.000, 0.056), lens=135,
         explode=True, aspect=1.0),
     # ---- detail close-ups
     "closeup_display": dict(
@@ -857,7 +932,7 @@ SHOTS = {
         loc=(0.032, -0.038, -0.058), aim=(0.0, -0.008, 0.011), lens=80,
         aspect=CARD, lift=0.040),
     "closeup_battery": dict(
-        loc=(0.118, 0.090, -0.070), aim=(0.0, 0.008, 0.101), lens=52,
+        loc=(0.135, 0.100, -0.030), aim=(0.0, 0.008, 0.075), lens=58,
         explode=True, only=["battery", "back_cover"], aspect=CARD),
     # ---- 01 Hardware card assets: front shell
     "part_front_shell": dict(
@@ -1013,9 +1088,11 @@ def fresh_anim_camera(scn, anim, nframes, tgt, groups, base_loc):
             for kp in fc.keyframe_points:
                 kp.interpolation = "LINEAR"
     elif anim == "exploded":
-        tgt.location = (0.0, 0.002, 0.055)
-        cam.data.lens = 52
-        cam.location = (-0.235, 0.100, -0.110)
+        # same 3/4 stack framing as the exploded still (long lens keeps the
+        # layers separated visually across the whole pull-apart cycle)
+        tgt.location = (0.0, 0.000, 0.056)
+        cam.data.lens = 135
+        cam.location = (-0.499, 0.174, 0.300)
         cam.rotation_euler = look_quat(cam.location, tgt.location).to_euler()
         # smooth pull-apart cycle: assembled hold -> exploded hold -> back
         def ease(t):

@@ -67,7 +67,7 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
 
 | Shot | Frame | Description |
 | --- | --- | --- |
-| `hero.png` | 1:1 | 3/4 front assembled case on the studio cyclorama, lit display glyph. |
+| `hero.png` | 1:1 | 3/4 front assembled case on the seamless studio backdrop, lit display glyph. |
 | `front.png` | 1:1 | Straight-on front: display, debossed SIGNET, top 5 V slot. |
 | `rear.png` | 1:1 | Straight-on rear: debossed SIGNET / subtitle, 4 countersunk screws, 5 vents. |
 | `rear_34.png` | 1:1 | 3/4 rear view of the assembled cover. |
@@ -76,7 +76,7 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
 
 | Shot | Frame | Description |
 | --- | --- | --- |
-| `exploded.png` | 1:1 | Exploded stack along +Z: front shell, heat-set inserts, display, ESP32-S3, PWR breakout + D1, LiPo, rear cover, 4 screws. |
+| `exploded.png` | 1:1 | True exploded stack along +Z, aligned in X/Y with even 9 mm gaps (19 mm before the cover): front shell interior/carriers, 4 inserts, display PCB, ESP32-S3 + PWR breakout + D1, LiPo, rear cover, 4 screws (heads visible). |
 
 ### Detail close-ups
 
@@ -97,7 +97,7 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
 | `part_back_cover_interior.png` | 4:3 | Rear cover alone, interior 3/4: battery tray, clamp posts, retainers, ribs. |
 | `part_display.png` | 4:3 | GC9A01 display stand-in: round PCB + tab, 7-pin header, lens/screen. |
 | `part_esp32.png` | 4:3 | ESP32-S3 SuperMini stand-in: PCB, USB-C, antenna, pads, buttons. |
-| `part_battery.png` | 4:3 | 803040 LiPo stand-in: pouch, blue label wrap, printed label, leads. |
+| `part_battery.png` | 4:3 | 803040 LiPo stand-in: pouch, blue label wrap on both faces, printed label, leads. |
 | `part_pwr.png` | 4:3 | Optional 5 V red breakout board + USB-C + axial Schottky diode D1. |
 | `part_screws.png` | 4:3 | Four M3×8 countersunk screws standing on the studio floor. |
 
@@ -114,20 +114,36 @@ and detail shots are 4:3 (draft 800×600, final 1600×1200).
   z 13.85–21.85; optional red 15×12 mm PWR breakout at y 32.1–44.1 and inline
   diode D1 beside it; 4× M3 countersunk screws at (±23, ±38) plus 4 brass
   heat-set inserts in the front-shell bosses.
-- **FDM print material** (`mat_print`): procedural 0.2 mm layer lines along the
-  print axis Z (sine of `z / 0.0002` with organic layer jitter), colour and
-  roughness banding, large-scale contamination mottling, micro-grain bump and
-  stretched micro-scratches, matte sheen. Because the STLs are in print
-  orientation (front face / cover outside face on the bed), the layer ridges
-  run around the side and interior walls while the flat faces show bed/micro
-  texture, as on a real print.
-- **Front shell** medium blue-grey filament (sRGB ~0.32/0.34/0.37); **rear
-  cover** darker graphite blue-grey (~0.24/0.26/0.29), matching the SCAD
-  preview colour relationship.
-- **Studio**: 360° seamless pale-blueprint cyclorama (floor + cove + wall) in
-  the site's `#edf1f3` palette, soft area-light key/fill/rim rigs on both front
-  and rear so front and rear shots share one lighting setup, AgX colour
-  management. Only mild exposure tuning; no stylised look.
+- **FDM print material** (`mat_print`): dark graphite/charcoal filament with
+  procedural layer lines stacked along the print axis Z: continuous sine
+  profile at 0.35 mm effective pitch with organic layer jitter (0.35 mm is a
+  realistic FDM layer height that still resolves on 24 mm side/bevel walls at
+  800–1600 px; at 0.2 mm the lines aliased below a pixel), dark crease /
+  bright bead colour ramp, ~1.9 mm (5–6 layer) macro extrusion banding,
+  roughness banding + blotches, sparse print blobs/zits (thresholded noise),
+  large-scale contamination mottling, micro-grain and stretched micro-scratches.
+  Because the STLs are in print orientation (front face / cover outside face on
+  the bed), layer ridges wrap the side, bevel, cavity and interior walls while
+  the flat bed faces carry only subtle micro/bed texture, as on a real print.
+  The layer profile is a sine (not a fract/sawtooth) so flat faces where Z is
+  constant never wrap into false blotches.
+- **Front shell** graphite blue-grey filament (sRGB ~0.17/0.18/0.20); **rear
+  cover** darker charcoal blue-grey (~0.12/0.13/0.14), plus lowered specular
+  level / no clearcoat so the plastic stays matte and dark under studio light.
+- **Studio / backdrop**: the render is film-transparent; the seamless pale
+  blueprint backdrop (`#edf1f3`-ish) is composited in Blender's compositor
+  (linear RGB ~4.3/4.9/5.35 → AgX) with no floor/cove geometry, so there is no
+  horizon or grey top band in any shot. A shadow-catcher floor plane receives
+  soft contact shadows, composited onto the backdrop. Lighting is a
+  directional soft key (front-left/top), low fill, strong rear-right/side rim
+  lights and low cool world ambient, giving dark-graphite contrast and edge
+  highlights; front and rear shots share the rig. AgX colour management.
+- **Exploded layout**: layers stay aligned in X/Y and separate along +Z with
+  even 9 mm gaps (front shell 0–21.6 → inserts → electronics layer → battery),
+  then a wider 19 mm gap to the rear cover and 9 mm to the screw heads, viewed
+  from a rear-left 3/4 side angle with a 135 mm lens so every layer (including
+  the front shell's molded ESP32/PWR carriers and the 4 screw heads) reads
+  clearly. The exploded loop animation uses the same framing.
 - **Display**: dark glass/bezel with a subtle emissive cyan concentric ring +
   dot glyph (object-space shader), so the round display reads as powered.
 - **Render settings**: Cycles CPU, adaptive sampling, no caustics, fixed seed.
