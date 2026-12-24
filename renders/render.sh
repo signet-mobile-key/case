@@ -1,0 +1,535 @@
+#!/usr/bin/env bash
+# render.sh - reproducible render runner for the Signet One Blender pipeline.
+#
+#   renders/render.sh [draft|final] [TARGET] [OUTDIR] [options]
+#
+# TARGET (positional, optional):
+#   all | shot1,shot2,...     still shots (default: all stills)
+#   N                         animation frame count (implies --anim turntable
+#                             unless --anim is given)
+#   anim:NAME:N               animation NAME (turntable|exploded), N frames
+#
+# Options:
+#   --remote                  split work between this machine and the remote host
+#                             render slave (ssh, BatchMode). Local renders the
+#                             majority; remote gets a small minority in small
+#                             batches. Falls back to local-only if remote is
+#                             unreachable or fails.
+#   --remote-share F          fraction of work sent to remote, 0..1 (default 0.20)
+#   --remote-batch N          still shots per remote Blender job (default 2)
+#   --remote-frame-batch N    animation frames per remote Blender job (default 6)
+#   --anim NAME               turntable | exploded (animation mode)
+#   --frames N                animation length in frames (default 120)
+#   --shots LIST              shot list (alternative to positional TARGET)
+#   --res WxH                 override resolution (e.g. 640x640)
+#   --samples N               override Cycles samples
+#   --threads N               override Cycles CPU threads (both machines)
+#   --encode                  after an animation, encode WebM + poster
+#                             (uses Blender's built-in FFmpeg, no system ffmpeg)
+#   -h | --help
+#
+# OUTDIR default: renders/drafts (draft) or renders/out (final).
+#
+# Environment overrides:
+#   BLENDER, RENDER_REMOTE_HOST, RENDER_SSH_KEY, RENDER_REMOTE_BLENDER,
+#   RENDER_REMOTE_SHARE (0.20), RENDER_REMOTE_BATCH (2),
+#   RENDER_REMOTE_FRAME_BATCH (6)
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
+BLENDER="${BLENDER:-/usr/bin/blender}"
+REMOTE_HOST="${RENDER_REMOTE_HOST:-user@render-host.example}"
+SSH_KEY="${RENDER_SSH_KEY:-/path/to/private-key}"
+REMOTE_BLENDER="${RENDER_REMOTE_BLENDER:-/usr/bin/blender}"
+REMOTE_SHARE="${RENDER_REMOTE_SHARE:-0.20}"
+REMOTE_BATCH="${RENDER_REMOTE_BATCH:-2}"
+REMOTE_FRAME_BATCH="${RENDER_REMOTE_FRAME_BATCH:-6}"
+SSH_OPTS=(-i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+          -o ConnectTimeout=10 -o ServerAliveInterval=30)
+
+usage() { sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+QUALITY="draft"
+TARGET=""
+OUTDIR=""
+REMOTE=0
+ANIM=""
+FRAMES=""
+RES=""
+SAMPLES=""
+THREADS=""
+ENCODE=0
+SHOTS_OPT=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --remote) REMOTE=1; shift ;;
+    --remote-share) REMOTE_SHARE="$2"; shift 2 ;;
+    --remote-batch) REMOTE_BATCH="$2"; shift 2 ;;
+    --remote-frame-batch) REMOTE_FRAME_BATCH="$2"; shift 2 ;;
+    --encode) ENCODE=1; shift ;;
+    --anim) ANIM="$2"; shift 2 ;;
+    --frames) FRAMES="$2"; shift 2 ;;
+    --shots) SHOTS_OPT="$2"; shift 2 ;;
+    --res) RES="$2"; shift 2 ;;
+    --samples) SAMPLES="$2"; shift 2 ;;
+    --threads) THREADS="$2"; shift 2 ;;
+    --outdir) OUTDIR="$2"; shift 2 ;;
+    --quality) QUALITY="$2"; shift 2 ;;
+    -*) echo "ERROR: unknown option $1" >&2; usage >&2; exit 2 ;;
+    *)
+      if [ -z "$TARGET" ] && [ "$1" != "draft" ] && [ "$1" != "final" ] && [ -z "$SHOTS_OPT" ]; then
+        TARGET="$1"
+      elif [ "$1" = "draft" ] || [ "$1" = "final" ]; then
+        QUALITY="$1"
+      elif [ -z "$OUTDIR" ]; then
+        OUTDIR="$1"
+      else
+        echo "ERROR: unexpected argument $1" >&2; usage >&2; exit 2
+      fi
+      shift ;;
+  esac
+done
+
+if [ "$QUALITY" != "draft" ] && [ "$QUALITY" != "final" ]; then
+  echo "ERROR: quality must be draft or final" >&2; exit 2
+fi
+if ! awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s ~ /^[0-9]*\.?[0-9]+$/ && s+0>=0 && s+0<=1)}'; then
+  echo "ERROR: --remote-share / RENDER_REMOTE_SHARE must be a fraction 0..1 (e.g. 0.2)" >&2; exit 2
+fi
+if ! [[ "$REMOTE_BATCH" =~ ^[0-9]+$ ]] || [ "$REMOTE_BATCH" -lt 1 ]; then
+  echo "ERROR: --remote-batch / RENDER_REMOTE_BATCH must be a positive integer" >&2; exit 2
+fi
+if ! [[ "$REMOTE_FRAME_BATCH" =~ ^[0-9]+$ ]] || [ "$REMOTE_FRAME_BATCH" -lt 1 ]; then
+  echo "ERROR: --remote-frame-batch / RENDER_REMOTE_FRAME_BATCH must be a positive integer" >&2; exit 2
+fi
+if [ ! -x "$BLENDER" ]; then
+  echo "ERROR: Blender not found at $BLENDER (set BLENDER=...)" >&2; exit 1
+fi
+if [ ! -f "$SCRIPT_DIR/scene_setup.py" ]; then
+  echo "ERROR: missing $SCRIPT_DIR/scene_setup.py" >&2; exit 1
+fi
+
+# Parse TARGET forms: anim:NAME:N and numeric frame counts
+if [ -n "$TARGET" ]; then
+  case "$TARGET" in
+    anim:*)
+      IFS=':' read -r _ a_name a_frames _rest <<< "$TARGET"
+      ANIM="${ANIM:-$a_name}"
+      FRAMES="${FRAMES:-$a_frames}"
+      TARGET=""
+      ;;
+    *[!0-9]*)
+      : # shot list
+      ;;
+    *)
+      if [ -z "$ANIM" ]; then ANIM="turntable"; fi
+      FRAMES="${FRAMES:-$TARGET}"
+      TARGET=""
+      ;;
+  esac
+fi
+
+if [ -n "$SHOTS_OPT" ]; then
+  if [ "$SHOTS_OPT" = "all" ]; then TARGET=""; else TARGET="$SHOTS_OPT"; fi
+fi
+
+if [ -z "$OUTDIR" ]; then
+  if [ "$QUALITY" = "draft" ]; then OUTDIR="$SCRIPT_DIR/drafts"; else OUTDIR="$SCRIPT_DIR/out"; fi
+fi
+mkdir -p "$OUTDIR"
+OUTDIR="$(cd "$OUTDIR" && pwd)"
+
+LOG_DIR="$(mktemp -d /tmp/opencode/signet_render_log.XXXXXX 2>/dev/null || mktemp -d)"
+REMOTE_TMP=""
+cleanup() {
+  if [ -n "$REMOTE_TMP" ] && [ "${REMOTE_STAGED:-0}" = "1" ]; then
+    ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" "rm -rf '$REMOTE_TMP'" >/dev/null 2>&1 || true
+  fi
+  rm -rf "$LOG_DIR"
+}
+trap cleanup EXIT
+
+log() { echo "[render] $*"; }
+warn() { echo "[render] WARNING: $*" >&2; }
+
+# ---------------------------------------------------------------------------
+# Local / remote render functions
+# ---------------------------------------------------------------------------
+
+common_args() {
+  local a=()
+  [ -n "$RES" ] && a+=(--res "$RES")
+  [ -n "$SAMPLES" ] && a+=(--samples "$SAMPLES")
+  [ -n "$THREADS" ] && a+=(--threads "$THREADS")
+  if [ "${#a[@]}" -gt 0 ]; then printf '%s\n' "${a[@]}"; fi
+}
+
+render_stills_local() {
+  local shots_csv="$1" out="$2"
+  local args=(--quality "$QUALITY" --outdir "$out")
+  [ -n "$shots_csv" ] && args+=(--shots "$shots_csv")
+  mapfile -t extra < <(common_args)
+  if [ "${#extra[@]}" -gt 0 ]; then args+=("${extra[@]}"); fi
+  "$BLENDER" -b -P "$SCRIPT_DIR/scene_setup.py" -- "${args[@]}"
+}
+
+render_anim_local() {
+  local anim="$1" frames="$2" fstart="$3" fend="$4" out="$5"
+  local args=(--quality "$QUALITY" --anim "$anim" --frames "$frames"
+              --frame-start "$fstart" --frame-end "$fend" --outdir "$out")
+  mapfile -t extra < <(common_args)
+  if [ "${#extra[@]}" -gt 0 ]; then args+=("${extra[@]}"); fi
+  "$BLENDER" -b -P "$SCRIPT_DIR/scene_setup.py" -- "${args[@]}"
+}
+
+share_count() {
+  # total, share -> rounded count (at least 1 when share>0 and total>=2)
+  awk -v t="$1" -v s="$2" 'BEGIN {
+    n = int(t * s + 0.5);
+    if (s > 0 && t >= 2 && n < 1) n = 1;
+    if (n > t) n = t;
+    print n
+  }'
+}
+
+remote_available() {
+  [ -f "$SSH_KEY" ] || { warn "ssh key not found: $SSH_KEY"; return 1; }
+  timeout 25 ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" 'true' >/dev/null 2>&1
+}
+
+remote_stage() {
+  REMOTE_TMP="$(ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" 'mktemp -d /tmp/signet_render.XXXXXX')" || return 1
+  # Only the setup script + two STLs (~4 MB): no drafts, no outputs, no .git
+  if ! tar -C "$CASE_DIR" -czf - renders/scene_setup.py \
+        stl/front_shell.stl stl/back_cover.stl \
+      | ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" "tar -xzf - -C '$REMOTE_TMP'"; then
+    return 1
+  fi
+  REMOTE_STAGED=1
+  ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" "mkdir -p '$REMOTE_TMP/out'"
+}
+
+remote_render_stills() {
+  local shots_csv="$1" threads_arg="$2"
+  local qargs=(--quality "$QUALITY" --shots "$shots_csv" --outdir "$REMOTE_TMP/out")
+  [ -n "$RES" ] && qargs+=(--res "$RES")
+  [ -n "$SAMPLES" ] && qargs+=(--samples "$SAMPLES")
+  [ -n "$threads_arg" ] && qargs+=(--threads "$threads_arg")
+  local qstr
+  qstr="$(printf '%q ' "${qargs[@]}")"
+  ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" \
+    "$REMOTE_BLENDER -b -P '$REMOTE_TMP/renders/scene_setup.py' -- $qstr" \
+    >>"$LOG_DIR/remote.log" 2>&1
+}
+
+remote_render_anim() {
+  local anim="$1" frames="$2" fstart="$3" fend="$4"
+  local qargs=(--quality "$QUALITY" --anim "$anim" --frames "$frames"
+               --frame-start "$fstart" --frame-end "$fend"
+               --outdir "$REMOTE_TMP/out")
+  [ -n "$RES" ] && qargs+=(--res "$RES")
+  [ -n "$SAMPLES" ] && qargs+=(--samples "$SAMPLES")
+  [ -n "$THREADS" ] && qargs+=(--threads "$THREADS")
+  local qstr
+  qstr="$(printf '%q ' "${qargs[@]}")"
+  ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" \
+    "$REMOTE_BLENDER -b -P '$REMOTE_TMP/renders/scene_setup.py' -- $qstr" \
+    >>"$LOG_DIR/remote.log" 2>&1
+}
+
+remote_render_stills_batched() {
+  # Split a comma-separated shot list into small remote Blender jobs.
+  local csv="$1" bsize="$2" rc=0
+  local -a arr=()
+  IFS=',' read -r -a arr <<< "$csv"
+  local total=${#arr[@]} i chunk
+  for ((i=0; i<total; i+=bsize)); do
+    chunk="$(IFS=,; echo "${arr[*]:i:bsize}")"
+    log "remote batch: shots [$chunk]"
+    if ! remote_render_stills "$chunk" "$THREADS"; then rc=1; break; fi
+  done
+  return "$rc"
+}
+
+remote_render_anim_batched() {
+  # Split the remote frame range into small remote Blender jobs.
+  local anim="$1" frames="$2" rstart="$3" rend="$4" bsize="$5" rc=0
+  local f="$rstart" e
+  while [ "$f" -le "$rend" ]; do
+    e=$(( f + bsize - 1 ))
+    [ "$e" -gt "$rend" ] && e="$rend"
+    log "remote batch: $anim frames $f..$e"
+    if ! remote_render_anim "$anim" "$frames" "$f" "$e"; then rc=1; break; fi
+    f=$(( e + 1 ))
+  done
+  return "$rc"
+}
+
+remote_fetch() {
+  ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" "tar -C '$REMOTE_TMP/out' -czf - ." \
+    | tar -xzf - -C "$OUTDIR"
+}
+
+# ---------------------------------------------------------------------------
+# Animation mode
+# ---------------------------------------------------------------------------
+
+frame_file() { printf '%s/%s_%04d.png' "$1" "$2" "$3"; }
+
+missing_frame_ranges() {
+  local out="$1" anim="$2" total="$3"
+  local start="" prev="" f file
+  for ((f=1; f<=total; f++)); do
+    file="$(frame_file "$out" "$anim" "$f")"
+    if [ ! -s "$file" ]; then
+      if [ -z "$start" ]; then
+        start=$f
+      elif [ "$f" -ne $((prev+1)) ]; then
+        echo "$start:$prev"
+        start=$f
+      fi
+      prev=$f
+    fi
+  done
+  [ -n "$start" ] && echo "$start:$prev"
+  return 0
+}
+
+render_missing_frames_local() {
+  local anim="$1" frames="$2" out="$3"
+  local ranges r mstart mend
+  ranges="$(missing_frame_ranges "$out" "$anim" "$frames")"
+  if [ -z "$ranges" ]; then return 0; fi
+  while IFS=: read -r mstart mend; do
+    [ -z "$mstart" ] && continue
+    log "local fallback: $anim frames $mstart..$mend"
+    render_anim_local "$anim" "$frames" "$mstart" "$mend" "$out" || return 1
+  done <<< "$ranges"
+}
+
+run_animation() {
+  local anim="$1" frames="$2"
+  case "$anim" in turntable|exploded) ;; *)
+    echo "ERROR: unknown animation '$anim' (turntable|exploded)" >&2; exit 2 ;;
+  esac
+  if ! [[ "$frames" =~ ^[0-9]+$ ]] || [ "$frames" -lt 1 ]; then
+    echo "ERROR: --frames must be a positive integer" >&2; exit 2
+  fi
+  log "animation $anim: $frames frames, quality=$QUALITY, out=$OUTDIR"
+  local t0
+  t0=$(date +%s)
+
+  if [ "$REMOTE" = "1" ] && awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s+0>0)}'; then
+    if remote_available; then
+      log "remote: $REMOTE_HOST reachable, staging project"
+      if ! remote_stage; then
+        warn "remote staging failed; falling back to local-only"
+        REMOTE=0
+      fi
+    else
+      warn "remote $REMOTE_HOST unreachable; falling back to local-only"
+      REMOTE=0
+    fi
+  elif [ "$REMOTE" = "1" ]; then
+    log "remote share is 0; rendering local-only"
+    REMOTE=0
+  fi
+
+  if [ "$REMOTE" = "1" ]; then
+    local remote_frames local_end rpid remote_rc=0 nbatches
+    remote_frames="$(share_count "$frames" "$REMOTE_SHARE")"
+    if [ "$frames" -lt 2 ]; then remote_frames=0; fi
+    local_end=$(( frames - remote_frames ))
+    [ "$local_end" -lt 1 ] && local_end=1
+    nbatches=$(( (remote_frames + REMOTE_FRAME_BATCH - 1) / REMOTE_FRAME_BATCH ))
+    if [ "$remote_frames" -gt 0 ]; then
+      log "split: local frames 1..$local_end | remote frames $((local_end+1))..$frames in $nbatches batch(es) of <=$REMOTE_FRAME_BATCH (share=$REMOTE_SHARE)"
+      remote_render_anim_batched "$anim" "$frames" "$((local_end+1))" "$frames" "$REMOTE_FRAME_BATCH" &
+      rpid=$!
+    else
+      log "split: local frames 1..$local_end | remote none (share=$REMOTE_SHARE)"
+    fi
+    render_anim_local "$anim" "$frames" 1 "$local_end" "$OUTDIR" \
+      >"$LOG_DIR/local.log" 2>&1 || {
+        warn "local animation chunk failed; see log below"
+        tail -20 "$LOG_DIR/local.log" >&2
+      }
+    if [ -n "${rpid:-}" ]; then
+      wait "$rpid" || remote_rc=$?
+      if [ "$remote_rc" -eq 0 ]; then
+        if ! remote_fetch; then
+          warn "fetching remote frames failed"
+          remote_rc=1
+        fi
+      else
+        warn "remote animation chunk failed (rc=$remote_rc); showing remote log tail:"
+        tail -15 "$LOG_DIR/remote.log" >&2 || true
+      fi
+    fi
+    # fetch whatever remote produced even on partial failure, then fill gaps
+    if [ "$remote_rc" -ne 0 ]; then
+      remote_fetch >/dev/null 2>&1 || true
+      render_missing_frames_local "$anim" "$frames" "$OUTDIR" || {
+        echo "ERROR: local fallback failed" >&2; exit 1; }
+    fi
+  else
+    render_anim_local "$anim" "$frames" 1 "$frames" "$OUTDIR" \
+      >"$LOG_DIR/local.log" 2>&1 || {
+        tail -30 "$LOG_DIR/local.log" >&2; exit 1; }
+  fi
+
+  local ranges remaining
+  ranges="$(missing_frame_ranges "$OUTDIR" "$anim" "$frames")"
+  if [ -n "$ranges" ]; then
+    log "filling missing frames locally: $ranges"
+    render_missing_frames_local "$anim" "$frames" "$OUTDIR" || {
+      echo "ERROR: local fallback failed" >&2; exit 1; }
+  fi
+  remaining="$(missing_frame_ranges "$OUTDIR" "$anim" "$frames")"
+  if [ -n "$remaining" ]; then
+    echo "ERROR: animation incomplete, missing frame ranges: $remaining" >&2
+    exit 1
+  fi
+
+  mkdir -p "$OUTDIR"
+  cp -f "$(frame_file "$OUTDIR" "$anim" 1)" "$OUTDIR/${anim}_poster.png"
+
+  if [ "$ENCODE" = "1" ]; then
+    log "encoding $OUTDIR/${anim}.webm with Blender VSE"
+    if "$BLENDER" -b -P "$SCRIPT_DIR/encode_webm.py" -- \
+        --frames-dir "$OUTDIR" --prefix "$anim" --frames "$frames" \
+        --fps 15 --out "$OUTDIR/${anim}.webm" >"$LOG_DIR/encode.log" 2>&1; then
+      log "wrote $OUTDIR/${anim}.webm"
+    else
+      warn "WebM encoding failed; log tail:"
+      tail -15 "$LOG_DIR/encode.log" >&2 || true
+    fi
+  else
+    log "frames complete; pass --encode (or run encode_webm.py) for ${anim}.webm"
+  fi
+  log "animation done in $(( $(date +%s) - t0 ))s -> $OUTDIR"
+}
+
+# ---------------------------------------------------------------------------
+# Still shots mode
+# ---------------------------------------------------------------------------
+
+list_all_shots() {
+  "$BLENDER" -b -P "$SCRIPT_DIR/scene_setup.py" -- --list-shots 2>/dev/null \
+    | sed -n '/^SHOTS_BEGIN$/,/^SHOTS_END$/{/^SHOTS_/d;p;}' | tr -d '\r' | sed '/^$/d'
+}
+
+run_stills() {
+  local -a shots=()
+  local t0 all_shots csv
+  t0=$(date +%s)
+  if [ -z "$TARGET" ] || [ "$TARGET" = "all" ]; then
+    mapfile -t shots < <(list_all_shots)
+  else
+    IFS=',' read -r -a shots <<< "$TARGET"
+  fi
+  if [ "${#shots[@]}" -eq 0 ]; then
+    echo "ERROR: no shots selected" >&2; exit 2
+  fi
+  log "stills: ${#shots[@]} shot(s), quality=$QUALITY, out=$OUTDIR"
+
+  if [ "$REMOTE" = "1" ] && awk -v s="$REMOTE_SHARE" 'BEGIN{exit !(s+0>0)}'; then
+    if remote_available; then
+      log "remote: $REMOTE_HOST reachable, staging project"
+      if ! remote_stage; then
+        warn "remote staging failed; falling back to local-only"
+        REMOTE=0
+      fi
+    else
+      warn "remote $REMOTE_HOST unreachable; falling back to local-only"
+      REMOTE=0
+    fi
+  elif [ "$REMOTE" = "1" ]; then
+    log "remote share is 0; rendering local-only"
+    REMOTE=0
+  fi
+
+  if [ "$REMOTE" = "1" ] && [ "${#shots[@]}" -gt 1 ]; then
+    local nshots="${#shots[@]}" nremote j idx
+    nremote="$(share_count "$nshots" "$REMOTE_SHARE")"
+    [ "$nremote" -ge "$nshots" ] && nremote=$(( nshots - 1 ))
+    local -a local_shots=() remote_shots=() is_remote=()
+    local i
+    for ((i=0; i<nshots; i++)); do is_remote[i]=0; done
+    for ((j=0; j<nremote; j++)); do
+      idx=$(( (2*j + 1) * nshots / (2 * nremote) ))
+      [ "$idx" -ge "$nshots" ] && idx=$(( nshots - 1 ))
+      while [ "${is_remote[$idx]}" = "1" ]; do idx=$(( (idx + 1) % nshots )); done
+      is_remote[idx]=1
+    done
+    for ((i=0; i<nshots; i++)); do
+      if [ "${is_remote[$i]}" = "1" ]; then remote_shots+=("${shots[$i]}")
+      else local_shots+=("${shots[$i]}"); fi
+    done
+    local local_csv remote_csv nbatches
+    local_csv="$(IFS=,; echo "${local_shots[*]}")"
+    remote_csv="$(IFS=,; echo "${remote_shots[*]}")"
+    nbatches=$(( (nremote + REMOTE_BATCH - 1) / REMOTE_BATCH ))
+    log "split: local ${#local_shots[@]} [$local_csv] | remote ${#remote_shots[@]} [$remote_csv] in $nbatches batch(es) of <=$REMOTE_BATCH (share=$REMOTE_SHARE)"
+    : > "$LOG_DIR/remote.log"
+    remote_render_stills_batched "$remote_csv" "$REMOTE_BATCH" &
+    local rpid=$!
+    render_stills_local "$local_csv" "$OUTDIR" \
+      >"$LOG_DIR/local.log" 2>&1 || {
+        tail -25 "$LOG_DIR/local.log" >&2; warn "local still subset failed"; }
+    local remote_rc=0
+    wait "$rpid" || remote_rc=$?
+    if [ "$remote_rc" -eq 0 ]; then
+      if remote_fetch; then
+        log "remote still outputs merged into $OUTDIR"
+      else
+        warn "fetching remote outputs failed"
+      fi
+    else
+      warn "remote still subset failed (rc=$remote_rc); fetching any completed outputs and falling back locally"
+      remote_fetch >/dev/null 2>&1 || true
+      tail -15 "$LOG_DIR/remote.log" >&2 || true
+    fi
+    # fallback: render any missing shots locally
+    local -a missing=()
+    local s
+    for s in "${shots[@]}"; do
+      if [ ! -s "$OUTDIR/$s.png" ]; then missing+=("$s"); fi
+    done
+    if [ "${#missing[@]}" -gt 0 ]; then
+      local missing_csv
+      missing_csv="$(IFS=,; echo "${missing[*]}")"
+      log "local fallback for missing shots: $missing_csv"
+      render_stills_local "$missing_csv" "$OUTDIR" >"$LOG_DIR/fallback.log" 2>&1 || {
+        tail -25 "$LOG_DIR/fallback.log" >&2; exit 1; }
+    fi
+  else
+    if [ "$REMOTE" = "1" ]; then
+      log "single shot: rendering locally"
+    fi
+    csv="$(IFS=,; echo "${shots[*]}")"
+    render_stills_local "$csv" "$OUTDIR" >"$LOG_DIR/local.log" 2>&1 || {
+      tail -30 "$LOG_DIR/local.log" >&2; exit 1; }
+  fi
+
+  # verify every requested still exists
+  local failed=() s
+  for s in "${shots[@]}"; do
+    [ -s "$OUTDIR/$s.png" ] || failed+=("$s")
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    echo "ERROR: missing output(s): ${failed[*]}" >&2; exit 1
+  fi
+  log "stills done in $(( $(date +%s) - t0 ))s -> $OUTDIR (${#shots[@]} PNGs)"
+}
+
+if [ -n "$ANIM" ]; then
+  FRAMES="${FRAMES:-120}"
+  run_animation "$ANIM" "$FRAMES"
+else
+  run_stills
+fi
