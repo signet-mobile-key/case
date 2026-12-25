@@ -1,6 +1,6 @@
 # Signet One – Design
 
-Date: 2026-12-21 · Status: CAD implemented and checked automatically (no physical print/fit test)
+Date: 2026-12-25 · Status: CAD implemented and checked automatically (no physical print/fit test)
 
 ## 1. Intent and rationale
 
@@ -55,7 +55,7 @@ in the README.
 
 | Role | Item / ASIN | Findings |
 |---|---|---|
-| Display (1 used, 1 spare) | GERUI GC9A01 1.28″ round, 2-pack · B0DB5MR27T | Round PCB ø 38 mm, module 38 × 45.5 × 3.2 mm, lower contact tab 23 mm wide, 7 pins 2.54 mm (RST, CS, DC, SDA, SCL, GND, VCC), 4-wire SPI, 3.3 V logic, VCC 3.3–5 V (we use 3.3 V). Active area ø ≈ 32.4 mm, glass ø ≈ 35.6 mm. |
+| Display (1 used, 1 spare) | GERUI GC9A01 1.28″ round, 2-pack · B0DB5MR27T | Round PCB ø 38 mm, module 38 × 45.5 × 3.2 mm, lower contact tab 23 mm wide, 7 pins 2.54 mm (RST, CS, DC, SDA, SCL, GND, VCC), 4-wire SPI, 3.3 V logic, VCC 3.3–5 V (we use 3.3 V). Active area ø ≈ 32.4 mm; LCM glass 35.6 × 38.1 mm (LH128R-IG01 datasheet) with a 24 mm flat bottom FPC exit above the flex tail and 23 mm PCB tab. |
 | Battery | Hosifiy 803040 LiPo 3.7 V 1000 mAh · B0G5NM9YJ4 | 8 × 30 × 40 mm, protection PCM, 5 cm lead, Micro JST 1.25 2-pin, red +, black −, approx. 19–20 g. |
 | MCU (1 used, 1 spare) | AYWHP ESP32-S3 Mini Development Board, XD048, 2-pack · B0FKH3RLXV | Real board and listing show a **22.52 × 18 mm** PCB body (18 mm wide, 22.52 mm long; USB-C adds ~1.3 mm overhang), USB-C on the short bottom edge, BOOT/RESET buttons next to USB, **9 castellated pads per long edge (2 × 9)**, ceramic antenna and RGB LED at the far end. The `BAT` marking and small B+/B− solder pads sit on the component side next to the USB-C socket. Loose pin headers. The earlier 24 × 12 mm estimate was wrong and was corrected. |
 | 5 V input (optional) | JYCONNECTS USB-C breakout, 6 pads · B0H49CC9PY | Pictured red PCB measures **21.6 × 12.8 × 1.6 mm** (the listing says 12 × 15 mm, which does not match the photo); USB-C socket, pads GND, VBUS, CC1, CC2, D+, D− at 2.54 mm pitch, 5.1 kΩ pull-downs on CC1/CC2, two plated mounting holes ~16.2 mm apart and ~2.7 mm below the connector edge, USB 2.0 only. The hole spacing and 21.6 mm width are derived from the photo using the 2.54 mm pad pitch; verify the physical board before the final print. Listing quantity is inconsistent (title 10 pcs, description 5 pcs); packaging is irrelevant for this project. |
@@ -93,9 +93,9 @@ coordinate system; the enclosure is shown and used without a stand.
 | Wall thickness | 2.4 mm |
 | Interior | 63.2 × 91.2 mm, R 15.6 mm, z = 2.4 … 21.6 mm |
 | Parting line | z = 21.6 mm; 0.25 mm gap; rear cover z = 21.85 … 24.25 mm, 67.7 × 95.7 mm, R 17.85 mm |
-| Display | 1× GC9A01, centre (0, 8.0) mm; glass front z = 1.2, glass thickness 1.2, PCB z = 2.4 … 4.4 mm; round PCB r = 19 mm, tab x = ±11.5, y = −18.5 … −14.0 |
-| Display cutout | Aperture r = 16.7 mm, cone 17.8 → 16.7 mm over 1.1 mm depth, glass pocket r = 17.95 mm from z = 1.2 mm |
-| Display centring | Ring inside r = 19.15, outside r = 21.4, z = 2.0 … 4.5 mm (embedded in the front wall) |
+| Display | 1× GC9A01, centre (0, 8.0) mm; glass front z = 1.2, glass thickness 1.2, PCB z = 2.4 … 4.4 mm; round PCB r = 19 mm, tab x = ±11.5, y = −18.5 … −11 (joins the round PCB at y ≈ −7.1 for the 23 mm width). LCM outline 35.6 × 38.1 mm, top y = +25.8 mm, flat bottom y = −12.3 mm, flat width 24 mm |
+| Display cutout | Visible front aperture stays purely circular: r = 16.7 mm with the existing cone 17.8 → 16.7 mm over 1.1 mm depth, masked by the front lip. Glass pocket r = 17.95 mm from z = 1.2 mm. Hidden centered bottom FPC/glass relief notch in the pocket only (z = 1.2 … 2.8 mm): x = ±12.15 mm (24.3 mm) from rel y = −8 mm down to y = −12.45 mm (LCM bottom −12.3 plus 0.15 mm clearance). It starts behind the 1.2 mm front lip and does not break through the front face |
+| Display centring | C-shaped ring inside r = 19.15, outside r = 21.4, z = 2.0 … 4.5 mm (embedded in the front wall), with a bottom slot x = ±11.75 mm (23.5 mm = 23 mm PCB tab + 0.25 mm each side) from y = −14.4 to −7.0 mm, keeping the side arcs and upper ring intact |
 | Display retaining posts | 3 full-height tapered posts on the rear cover: (0, −9.8), (6, −10.0), (−6, −10.0); tip r = 1.8 mm at z = 4.2 mm (0.2 mm preload on PCB rear at 4.4 mm), base r = 3.4 mm at the cover plate (z = 21.85); no thin constant-diameter shaft. Bases merge into the tray bottom wall near the plate |
 | Battery | 40 × 30 × 8 mm (X × Y × Z), centre (0, 10.7), cell x = ±20, y = −4.3 … 25.7, z = 13.85 … 21.85 (rests on the rear-cover plate); tray outside 44.8 × 34.8 mm (y = −6.7 … 28.1), inside 41.2 × 31.2 mm (y = −4.9 … 26.3), concentric at y = 10.7, **uniform wall 1.8 mm including corners**, **z = 13.2 … 22.0** (full-depth locating walls), outside radius 3.0, inside radius 1.2; thumb notch r = 4.5 at the top |
 | Battery hold posts | 2 tapered posts on the front-shell floor at (±18.0, 23.5), base r = 3.6 mm at z = 2.4 merging into the display ring, tip r = 1.8 mm at z = 13.70; tips preload the cell front face (z = 13.85) by 0.15 mm against the cover plate; at the contact tip the nearest edge r = 21.95 > ring outer 21.4 |
@@ -105,15 +105,18 @@ coordinate system; the enclosure is shown and used without a stand.
 | USB-C data/power, bottom | Slot x = ±6.0, z = 8.5 … 14.0, r = 1.6, through the bottom wall y = −48 … −45.6; covers the top-mounted socket (z 9.6 … 12.9) |
 | PWR breakout (optional) | Pictured PCB 21.6 (X) × 12.8 (Y) × 1.6 (Z), x = ±10.8, y = 31.3 … 44.1, z = 8.0 … 9.6, socket facing up; carrier x = ±11.5, y = 30.0 … 48.0, z = 2.0 … 8.0; rails x = ±(11.05 … 12.45), y = 33.0 … 45.8, z = 7.4 … 10.8; stops x = ±(6.6 … 9.8), y = 30.0 … 31.05, z = 2.0 … 10.2; two tapered locating posts r = 1.05 base / 0.85 tip at x = ±8.12, y = 41.4, z = 8.0 … 10.4 engaging the mounting holes (~16.2 mm apart, ~2.2–2.5 mm hole in photo; listing says 1.0 mm, so verify the physical board) |
 | USB-C 5 V input, top | Slot x = ±5.3, z = 8.5 … 14.0, r = 1.6, through the top wall y = 45.0 … 48.0 |
-| Screw bosses / inserts | Blocks r = 4.2 at (±23.0, ±38.0), z = 2.0 … 21.6 (full height); blind insert bore **r = 2.1 (ø 4.2), 6.8 mm deep (z = 14.8 … 21.6)** for CNC Kitchen M3 standard inserts (5.7 mm long, 4.6 mm knurl OD; 4.0 mm datasheet hole + 0.2 mm FDM allowance) with lead-in chamfer; rear cover holes r = 1.7, countersink r = 3.2 to z = 22.75 (90°, for M3 countersunk head) |
+| Screw bosses / inserts | Bosses r = 4.2 at (±23.0, ±38.0), z = 2.0 … 21.6 (full height), each fused to its outer corner by a solid full-height corner web filling the quadrant from the boss centre to the corner. The web is clipped 0.8 mm inside the outer envelope (overlapping 1.6 mm into the 2.4 mm wall), so the outer footprint and cavity-facing clearances stay unchanged. Blind insert bore **r = 2.1 (ø 4.2), 6.8 mm deep (z = 14.8 … 21.6)** for CNC Kitchen M3 standard inserts (5.7 mm long, 4.6 mm knurl OD; 4.0 mm datasheet hole + 0.2 mm FDM allowance) with lead-in chamfer; rear cover holes r = 1.7, countersink r = 3.2 to z = 22.75 (90°, for M3 countersunk head) |
 | Ventilation | 5 vertical slots, width 1.6, length 3.0 (r = 0.8), x = −8, −4, 0, 4, 8, centre **y = −41.5 (so y = −43.0 … −40.0)**, through the rear cover behind the lower end of the ESP32 (board y = −44 … −20) and **below the ESP32 retainer platen (which ends at y = −36.8)**. The vent path is clear from z = 21.0 outward, so no cover structure blocks it. Air enters through the bottom USB-C slot and exits these rear slots; no fan. The old y = 30.2 slots above the battery/PWR bay and the first y = −33.0 attempt behind the platen were removed. |
 | Desk stand | Not included. The earlier 12° stand (base 68 × 56 × 4 mm, lip, two angled supports) was dropped on request; no stand STL, preview mode or test remains. |
 | Text | "SIGNET" at the front (deboss 0.45 mm, DejaVu Sans Bold, y = 36.0, size 4.6; ≈18.9 mm wide, clear of the upper screw bosses), at the rear "SIGNET" (y = 40.2, size 5.2; ≈21.4 mm wide, inside the rounded corners) + "ESP32-S3 · 1× GC9A01" (y = 36.9, size 1.9); optional via parameter |
 
 ### How the parts are retained
 
-- **Display:** captured in the front shell. The front centring ring positions
-  the round PCB laterally; the three rear-cover clamp posts press the PCB
+- **Display:** captured in the front shell. The round front aperture/lip masks
+  the panel edge so the front looks round; behind it, the hidden pocket bottom
+  notch clears the LCM's 24 mm flat FPC exit. The front centring ring positions
+  the round PCB laterally; its bottom C-slot clears the 23 mm PCB tab/FPC tail
+  with 0.25 mm per side. The three rear-cover clamp posts press the PCB
   forward against the front wall/pocket with 0.2 mm preload. Each clamp post is
   a single full-height cone (base r = 3.4 mm at the plate, tip r = 1.8 mm), not
   a thin shaft on a short foot, so it prints as a broad tapered column. The
@@ -139,7 +142,8 @@ coordinate system; the enclosure is shown and used without a stand.
   the tray in either direction. These posts are tapered too: each has a ø 7.2
   mm base merged into the display ring and narrows to a ø 3.6 mm contact tip.
 - **Rear cover:** four M3×8 countersunk screws into CNC Kitchen M3 heat-set
-  inserts in the full-height front-shell bosses. Four tapered alignment ribs on
+  inserts in the full-height front-shell corner bosses, which are fused into
+  the outer corners by solid corner webs. Four tapered alignment ribs on
   the hidden inner face slip just inside the front-shell cavity at the top,
   bottom, left and right wall midpoints (0.2 mm radial clearance), centring the
   cover before the screws are tightened. They are guide ribs, not a snap fit:
@@ -162,7 +166,24 @@ coordinate system; the enclosure is shown and used without a stand.
   42.8, below its USB-C receptacle.
 - Battery tray (|x| ≤ 22.4, y ≤ 28.1) and screw bosses (centre x = ±23,
   y = ±38, r = 4.2 → y ≥ 33.8) do not overlap; the upper bosses lie above the
-  tray, the lower ones (y ≤ −33.8) below it.
+  tray, the lower ones (y ≤ −33.8) below it. The fused corner webs occupy only
+  the corner quadrants |x| ≥ 23 and |y| ≥ 38 (clipped to the outer footprint),
+  so they stay clear of the battery tray, PWR/display carriers, ESP channel,
+  battery hold posts and rear-cover alignment ribs while leaving the inner
+  cavity open. Each web overlaps the outer wall/corner continuously in Z from
+  z = 2.0 to 21.6, with no isolated tower or stray gap.
+- Display FPC relief: the 35.6 × 38.1 mm LCM has a 24 mm flat bottom at
+  y = −12.3 mm (rel −20.3 from the display centre). The visible front aperture
+  stays purely circular: outside its R16.7 mm round profile the front lip/face
+  at z = 0.5 … 1.0 mm remains solid (e.g. probes (9.5, −7.5) and (0, −11.0)).
+  Only the hidden pocket notch (24.3 mm wide, x = ±12.15 mm, z = 1.2 … 2.8 mm)
+  extends to y = −12.45 mm behind the 1.2 mm front lip, and the C-ring bottom
+  slot is 23.5 mm wide (x = ±11.75) for the 23 mm PCB tab with 0.25 mm
+  clearance per side. The ring's side arcs at (14.3, −6.3) and the front wall
+  outside the pocket notch remain solid. **Regression note:** the earlier
+  purely circular pocket/ring collided with this flat FPC edge and stopped the
+  panel seating flush; keep the hidden pocket notch and C-ring slot, but do not
+  cut the relief through the visible circular front aperture/lip.
 - Battery hold posts at (±18, 23.5) taper from r = 3.6 mm at the floor to
   r = 1.8 mm at the cell contact. Their tips are inside the nominal cell
   footprint (x ≤ 20, y ≤ 25.7) and clear the display ring outer radius 21.4 by
@@ -241,9 +262,11 @@ rules of thumb and must be measured on the finished device.
 
 - **Front shell:** front face on the bed (z = 0), outer bevel 45°, all internal
   features grow upwards. No supports needed; the stops are short overhangs from
-  the carrier structure; the screw towers grow vertically. The two battery hold
-  posts are tapered cones with a 9° side slope and wide bases merged into the
-  display ring, so neither is a slender freestanding tower.
+  the carrier structure. The four insert bosses are fused into solid corner
+  webs that grow as part of the outer corner perimeter, rather than isolated
+  towers, avoiding weak posts and print-head travel/jump artifacts. The two
+  battery hold posts are tapered cones with a 9° side slope and wide bases
+  merged into the display ring, so neither is a slender freestanding tower.
 - **Rear cover:** outside face on the bed (rotated about X), the battery tray,
   board retainer platens, alignment ribs and clamp posts grow upwards. No
   supports needed; the alignment ribs taper towards their free end, and the
@@ -269,8 +292,16 @@ rules of thumb and must be measured on the finished device.
 
 ## 8. Open points / deliberate assumptions
 
-- Dimensions are derived from listings/images; before the final print, print a
-  small fit test (display ring, board rails, battery compartment, insert bore).
+- Dimensions are derived from listings/images/datasheet; before the final
+  print, print a small fit test (display ring with hidden flat-bottom FPC
+  pocket relief, board rails, battery compartment, insert bore). The
+  35.6 × 38.1 mm LCM outline with its 24 mm flat bottom FPC exit comes from
+  the LH128R-IG01 drawing and product photos; verify the physical module's
+  flat edge and FPC tail fit against the hidden pocket notch and C-ring slot.
+- Corner insert webs are full-height solid blocks in the unused corner
+  quadrants. They preserve the insert bores, outer envelope and component
+  spaces; check that your chosen print settings handle the solid corners
+  without excessive stringing across the corner bore.
   The ESP32 body is taken as 22.52 × 18 mm from the real board and listing;
   the earlier 24 × 12 mm estimate was wrong. The PWR breakout is taken as
   21.6 × 12.8 mm with holes 16.24 mm apart from the supplied photo; the

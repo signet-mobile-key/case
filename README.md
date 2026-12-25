@@ -31,7 +31,7 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 | `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes |
 | `scripts/render.sh` | Generates the preview images in `images/` |
 | `scripts/make_exploded.py` | Renders and composites the labeled exploded assembly diagram |
-| `tests/test_case.py` | 21 functional and geometry tests (rebuild the STL files first) |
+| `tests/test_case.py` | 25 functional and geometry tests (rebuild the STL files first) |
 | `Makefile` | `make build`, `make test`, `make check`, `make render`, `make clean` |
 | `docs/design.md` | Design rationale, dimensions, collision checks, power architecture |
 | `docs/plan.md` | Process and acceptance criteria |
@@ -60,7 +60,7 @@ photographs. The placeholder electronics show approximate shapes and colours.
 | 1 (optional) | JYCONNECTS USB-C breakout, 6 pads · [ASIN B0H49CC9PY](https://www.amazon.de/dp/B0H49CC9PY) | Optional 5 V input at the top. The pictured board measures **21.6 × 12.8 mm** (the listing's “12 × 15 mm” is wrong), with two mounting holes ~16.2 mm apart, pads GND/VBUS/CC1/CC2/D+/D− at 2.54 mm pitch and 5.1 kΩ on CC1/CC2. Verify the physical board width and hole spacing before printing. Listing quantity is inconsistent (10 or 5 pcs) – irrelevant for this project. |
 | 1 | Schottky diode **D1**, e.g. 1N5819, SS14 or SS34 (≥ 1 A, ≥ 40 V) | **Required** if the top and bottom USB-C ports can be powered from 5 V at the same time. Otherwise connect only one source at a time. |
 | 4 | M3×8 countersunk screws | For the rear cover; 90° countersink, head diameter ≤ 6.4 mm. |
-| 4 | **CNC Kitchen M3 standard** heat-set inserts (5.7 mm long, 4.6 mm knurl OD) | Model has ø 4.2 mm CAD bores × 6.8 mm deep in the four front-shell bosses (4.0 mm datasheet hole plus 0.2 mm for FDM shrink). M3 short inserts use the same diameter but only need 4 mm depth; M3 Voron inserts need ø 4.4 mm — adjust `INSERT_R`/`INSERT_DEPTH`. |
+| 4 | **CNC Kitchen M3 standard** heat-set inserts (5.7 mm long, 4.6 mm knurl OD) | Model has ø 4.2 mm CAD bores × 6.8 mm deep in the four front-shell corner bosses, each fused into the outer corner/wall by a solid corner web (4.0 mm datasheet hole plus 0.2 mm for FDM shrink). M3 short inserts use the same diameter but only need 4 mm depth; M3 Voron inserts need ø 4.4 mm — adjust `INSERT_R`/`INSERT_DEPTH`. |
 | 2 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and 18 × 9 mm (PWR) | Stuck on the two rear-cover pressure platens; presses the boards onto their carriers and absorbs component height. |
 | – | 26–28 AWG silicone wire, heat-shrink tubing, solder; optional JST 1.25 socket/adapter | Wiring; do not crush the battery cable or leave it without strain relief. |
 | – | 5 V USB-C power supply, ≥ 1 A (1.5–2 A recommended), USB-C cable | For charging/operation; a data cable for programming via the bottom port. |
@@ -74,7 +74,7 @@ The two STL files are already oriented correctly and need **no supports**.
 
 | Part | File | Orientation | Notes |
 |---|---|---|---|
-| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers, stops and screw bosses are short overhangs; prints well with 0.2 mm layers. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
+| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
 | Rear cover | `stl/back_cover.stl` | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
 
 Starting points: 0.4 mm nozzle, 0.2 mm layers, 3 walls, 15–20 % infill, 4–5
@@ -101,14 +101,28 @@ or the insert holes.
   the cover is open. Both channels are closed at the rear by foam-lined platens
   on the rear cover; the ESP32 platen is 16.4 mm wide and the PWR platen
   19.6 mm wide to press the actual boards.
-- Display ring inside ø 38.3 mm (PCB ø 38 mm), glass pocket ø 35.9 mm.
+- Display LCM outline 35.6 × 38.1 mm with a 24 mm flat bottom FPC exit
+  (top y = +25.8 mm, bottom y = −12.3 mm). The visible front aperture remains
+  purely circular (ø 33.4 mm, R 16.7 mm round profile); the front lip masks
+  the panel edge. Behind the 1.2 mm front lip, the glass pocket (ø 35.9 mm)
+  opens into a centered bottom relief notch 24.3 mm wide down to
+  y = −12.45 mm (z = 1.2 … 2.8 mm only) for the flat FPC exit. The centring
+  ring (inside ø 38.3 mm for the ø 38 mm PCB) is C-shaped with a 23.5 mm
+  bottom slot (0.25 mm clearance each side for the 23 mm PCB tab and FPC tail).
+- Heat-set insert corners: each boss at (±23, ±38) is fused to its outer
+  corner by a solid full-height corner web clipped 0.8 mm inside the outer
+  envelope and overlapping 1.6 mm into the 2.4 mm wall. The ø 4.2 × 6.8 mm
+  insert bores, centres, outer footprint and inward clearances are
+  unchanged; the reinforcement stays in the corner quadrant and does not
+  enter the display, ESP/PWR, battery or alignment-rib spaces.
 - Rear-cover alignment: four tapered ribs on the hidden inner face slip inside
   the front-shell cavity at the top, bottom, left and right wall midpoints.
   Each is 8 mm long, 1.6 mm thick and protrudes 3.5 mm forward, with 0.2 mm
   radial clearance to the cavity wall. They centre the cover before the four
   M3 screws are tightened; no receiver holes are needed in the front shell.
-- Caution: display glass thickness, the exact position of the USB-C socket and
-  the board dimensions are derived from the real boards/photos (ESP32-S3 body
+- Caution: display glass thickness, the 24 mm flat FPC bottom relief, the exact
+  position of the USB-C socket and the board dimensions are derived from the
+  datasheet/photos (ESP32-S3 body
   22.52 × 18 mm; red PWR breakout 21.6 × 12.8 mm with holes ~16.2 mm apart).
   The ESP32 was earlier wrongly assumed to be 24 × 12 mm and the PWR board
   15 × 12 mm; both carrier widths and rear retainers were corrected. The PWR
@@ -122,8 +136,8 @@ or the insert holes.
    screws, heat-set inserts and the display/board.
 2. **Fit the heat-set inserts:** these are **CNC Kitchen M3 standard** inserts
    (5.7 mm long, 4.6 mm knurl OD). Melt the four inserts into the ø 4.2 mm ×
-   6.8 mm deep blind bores from the rear of the front shell (parting plane,
-   z = 21.6) with a soldering iron at approx. 200–230 °C, following CNC
+   6.8 mm deep blind bores in the fused outer-corner blocks from the rear of
+   the front shell (parting plane, z = 21.6) with a soldering iron at approx. 200–230 °C, following CNC
    Kitchen's instructions. The 4.2 mm CAD bore allows for typical FDM hole
    shrink (datasheet minimum hole is 4.0 mm); keep the insert vertical and
    flush, with no plastic pushed into the thread. Use fume extraction. If you
@@ -156,9 +170,17 @@ or the insert holes.
    down when closed. If the holes are only 1 mm in diameter, tell me / reduce
    `PWR_PIN_R` before printing.
 8. **Fit the display:** insert it from the rear into the ring with the glass
-   facing forward; the contact tab points down. When the cover is closed, the
-   three tapered retaining posts hold it with 0.2 mm preload – do not tilt it
-   or overtighten.
+   facing forward; the flat bottom/FPC exit and 23 mm contact tab point down
+   into the hidden pocket relief notch (behind the round front lip) and C-ring
+   slot. When the cover is closed, the three tapered retaining posts hold it
+   with 0.2 mm preload – do not tilt it or overtighten.
+
+   **FPC relief regression note:** earlier revisions used purely circular
+   pocket/ring cuts, which blocked the LCM's 24 mm flat bottom FPC exit and
+   prevented the panel sitting flush. The hidden D-shaped pocket relief,
+   C-shaped ring slot and corresponding probes are intentional; the visible
+   front aperture must stay circular, so do not cut the relief through the
+   front lip/face.
 9. **Insert the battery:** place it in the full-depth tray of the rear cover
    (behind the display). Route the leads to the board with some slack and keep
    them away from sharp edges.
@@ -330,7 +352,7 @@ the project root.
 
 ```bash
 make build                 # builds stl/front_shell.stl and stl/back_cover.stl
-make test                  # rebuilds and runs the 21 tests
+make test                  # rebuilds and runs the 25 tests
 make check                 # checks both STL files for manifold errors, bbox, volume
 make render                # generates the four PNGs in images/
 make clean                 # removes generated STL files (not images or sources)
@@ -366,25 +388,30 @@ probes are in `tests/test_case.py`.
 
 ## Verification (latest run)
 
-Run on 2026-12-23 in this environment (OpenSCAD 2021.01, regenerated after
-the Signet One rebrand):
+Run on 2026-12-25 in this environment (OpenSCAD 2021.01, after the flat-bottom
+FPC display relief and fused corner insert posts):
 
 - `python3 scripts/check.py --all`: both STL files **OK** – each is watertight,
   a single component, with no open/non-manifold edges or orientation errors:
-  - `front_shell.stl`: 8,224 triangles, volume 34.19 cm³, bbox
+  - `front_shell.stl`: 8,324 triangles, volume 36.05 cm³, bbox
     [−34, −48, 0] … [34, 48, 21.6] mm
-  - `back_cover.stl`: 16,016 triangles, volume 20.74 cm³, bbox
+  - `back_cover.stl`: 16,016 triangles, volume 22.22 cm³, bbox
     [−33.85, −47.85, 0] … [33.85, 47.85, 20.05] mm
-- `make test`: **21 of 21 tests passed** (exports, display aperture/ring, ESP
-  and PWR carriers, USB openings, CNC Kitchen insert bores, battery hold posts,
-  deep battery tray including corner wall thickness, tapered battery and clamp
-  posts, rear-cover board retainers and alignment ribs, ESP vents, clear tab
-  space, bounding boxes).
+- `python3 -m unittest tests.test_case -v`: **25 of 25 tests passed** (exports,
+  circular front aperture with hidden D-shaped pocket FPC relief and C-ring slot, display aperture/pocket/ring,
+  ESP and PWR carriers, USB openings, CNC Kitchen insert bores, fused corner
+  insert webs and preserved clearances, battery hold posts, deep battery tray
+  including corner wall thickness, tapered battery and clamp posts, rear-cover
+  board retainers and alignment ribs, ESP vents, clear tab space, bounding
+  boxes).
 - `make render`: four preview images generated in `images/` and inspected
   visually, including the 2600 × 1866 labeled Signet One exploded assembly
-  diagram. The wider "SIGNET" deboss fits both faces: approximately 18.9 mm
-  wide on the front and 21.4 mm wide on the rear, clear of the screw bosses and
-  rounded corners.
+  diagram. The front preview shows a round bezel opening over the flat-bottom
+  panel/FPC tail behind it; the cavity/exploded views show the hidden pocket
+  relief and all four insert bosses merged into the outer corner walls with no
+  stray gaps. The wider "SIGNET" deboss fits
+  both faces: approximately 18.9 mm wide on the front and 21.4 mm wide on the
+  rear, clear of the screw bosses and rounded corners.
 
 **Not tested / limitations:**
 
@@ -403,7 +430,8 @@ the Signet One rebrand):
   guarantee.
 - No stand is included; the desk stand from the earlier design iteration has
   been dropped.
-- The preview images show placeholder models (display as a black disc,
-  board/breakout/battery as simple coloured bodies), not the real parts.
+- The preview images show placeholder models (display as a flat-bottom panel
+  with FPC tail, board/breakout/battery as simple coloured bodies), not the
+  real parts.
 
 More details on the design and collision checks: [docs/design.md](docs/design.md).

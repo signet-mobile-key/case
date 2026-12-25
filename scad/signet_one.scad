@@ -43,7 +43,20 @@ BACK_BEVEL = 1.0;
 
 /* [Display GC9A01] */
 DY = 8.0;                // display centre (X = 0)
-GLASS_R = 17.8;
+GLASS_R = 17.8;          // 35.6 mm diameter/width of the LCM panel
+// LH128R-IG01 / GERUI LCM outline is 35.6 x 38.1 mm with a 24 mm flat bottom
+// where the FPC exits. Relative to DY the top is +17.8 and the bottom -20.3.
+GLASS_H = 38.1;
+GLASS_BOTTOM_REL = GLASS_R - GLASS_H; // -20.3 -> absolute y = -12.3
+GLASS_FLAT_W = 24.0;
+DISPLAY_CLEAR = 0.15;    // radial/side clearance for the glass in its pocket
+FPC_NOTCH_TOP_REL = -8.0; // safely overlaps the circular glass outline
+// The visible front aperture stays circular (R16.7); only the hidden pocket
+// behind the 1.2 mm front lip gets the D-shaped flat-bottom relief.
+POCKET_FPC_HX = GLASS_FLAT_W / 2 + DISPLAY_CLEAR; // 12.15
+POCKET_BOTTOM_REL = GLASS_BOTTOM_REL - DISPLAY_CLEAR; // -20.45
+POCKET_Z0 = 1.2;         // starts behind the front lip / glass front face
+POCKET_Z1 = 2.8;
 POCKET_R = 17.95;
 APERTURE_R = 16.7;
 CONE_R = 17.8;
@@ -51,6 +64,10 @@ RING_IN = 19.15;
 RING_OUT = 21.4;
 RING_Z0 = 2.0;
 RING_Z1 = 4.5;
+// C-ring bottom slot for the 23 mm PCB tab + FPC tail: 0.25 mm per side.
+RING_SLOT_HX = 11.5 + 0.25; // 11.75
+RING_SLOT_REL_Y0 = -(RING_OUT + 1.0); // -22.4, below the ring bottom
+RING_SLOT_REL_Y1 = -15.0; // -7.0, above where the 23 mm tab meets the round PCB
 CLAMP_TIP_Z = 4.2;       // 0.2 mm preload on the PCB back face (4.4)
 CLAMP_TIP_R = 1.8;       // contact radius at the PCB
 CLAMP_BASE_R = 3.4;      // broad base at the cover plate for printability
@@ -182,6 +199,10 @@ BLOCK_X = 23.0;
 BLOCK_Y = 38.0;
 BLOCK_R = 4.2;
 BLOCK_Z0 = 2.0;
+// Solid corner webs fuse each insert boss into the outer corner wall over the
+// full height, avoiding isolated towers and print-head travel. They overlap
+// 1.6 mm into the 2.4 mm wall and stop 0.8 mm short of the outer skin.
+CORNER_INSET = 0.8;
 // CNC Kitchen M3 standard heat-set insert, 5.7 mm long, 4.6 mm knurl OD.
 // Datasheet hole 4.0 mm; 4.2 mm CAD compensates for typical FDM hole shrink.
 INSERT_R = 2.1;
@@ -271,18 +292,47 @@ module front_outer_body() {
       rrect(W, H, R_OUT);
 }
 
+// 2D bottom relief for the flat FPC exit, in display-centred coordinates
+// (display_cutout/display_ring are translated to DY by front_shell).
+module fpc_relief_2d(hx, top_rel, bottom_rel) {
+  translate([-hx, bottom_rel])
+    square([2 * hx, top_rel - bottom_rel]);
+}
+
+// D-shaped glass outline for previews: round panel plus the 24 mm flat
+// bottom extension down to the 38.1 mm overall LCM height.
+module display_glass_2d() {
+  translate([0, DY]) union() {
+    circle(r = GLASS_R);
+    translate([-GLASS_FLAT_W / 2, GLASS_BOTTOM_REL])
+      square([GLASS_FLAT_W, FPC_NOTCH_TOP_REL - GLASS_BOTTOM_REL]);
+  }
+}
+
 module display_cutout() {
-  // Cone 17.8 -> 16.7 from z=-0.2 to 0.9, then cylindrical through the wall
+  // Cone 17.8 -> 16.7 from z=-0.2 to 0.9, then cylindrical through the wall.
+  // This visible front aperture stays purely circular.
   translate([0, 0, -0.2]) cylinder(h = 1.1, r1 = CONE_R, r2 = APERTURE_R);
   translate([0, 0, 0.9]) cylinder(h = 2.0, r = APERTURE_R);
   // Glass pocket from z=1.2 (lens 35.6 mm + 0.15 mm radial clearance)
-  translate([0, 0, 1.2]) cylinder(h = 1.6, r = POCKET_R);
+  translate([0, 0, POCKET_Z0])
+    cylinder(h = POCKET_Z1 - POCKET_Z0, r = POCKET_R);
+  // Hidden flat-bottom FPC/glass relief behind the front lip. It starts at
+  // z=1.2 and never cuts the visible front face/aperture.
+  translate([0, 0, POCKET_Z0])
+    linear_extrude(height = POCKET_Z1 - POCKET_Z0)
+      fpc_relief_2d(POCKET_FPC_HX, FPC_NOTCH_TOP_REL, POCKET_BOTTOM_REL);
 }
 
 module display_ring() {
   translate([0, 0, RING_Z0]) difference() {
     cylinder(h = RING_Z1 - RING_Z0, r = RING_OUT);
     translate([0, 0, -0.5]) cylinder(h = RING_Z1 - RING_Z0 + 1.0, r = RING_IN);
+    // Bottom slot for the 23 mm PCB tab and FPC tail (C-shaped ring)
+    translate([-RING_SLOT_HX, RING_SLOT_REL_Y0, -0.5])
+      cube([2 * RING_SLOT_HX,
+            RING_SLOT_REL_Y1 - RING_SLOT_REL_Y0,
+            RING_Z1 - RING_Z0 + 1.0]);
   }
 }
 
@@ -326,6 +376,22 @@ module insert_boss() {
   cylinder(h = FRONT_H - BLOCK_Z0, r = BLOCK_R);
 }
 
+module insert_corner_webs() {
+  // Fill the corner quadrant from each boss centre to the outer corner, clipped
+  // slightly inside the outer footprint so the shell envelope stays unchanged.
+  // The webs merge with both the boss cylinder and the outer wall/corner.
+  for (sx = [-1, 1], sy = [-1, 1])
+    translate([0, 0, BLOCK_Z0])
+      linear_extrude(height = FRONT_H - BLOCK_Z0)
+        intersection() {
+          rrect(W - 2 * CORNER_INSET, H - 2 * CORNER_INSET,
+                R_OUT - CORNER_INSET);
+          translate([min(sx * BLOCK_X, sx * W / 2),
+                     min(sy * BLOCK_Y, sy * H / 2)])
+            square([abs(W / 2 - BLOCK_X), abs(H / 2 - BLOCK_Y)]);
+        }
+}
+
 module insert_hole() {
   translate([0, 0, INSERT_Z0]) cylinder(h = 7.0, r = INSERT_R);
   // Lead-in chamfer on the rear face (parting plane)
@@ -358,6 +424,7 @@ module front_shell() {
       battery_hold_posts();
       for (sx = [-1, 1], sy = [-1, 1])
         translate([sx * BLOCK_X, sy * BLOCK_Y, BLOCK_Z0]) insert_boss();
+      insert_corner_webs();
     }
     translate([0, DY, 0]) display_cutout();
     for (sx = [-1, 1], sy = [-1, 1])
@@ -536,17 +603,30 @@ module diode_visual() {
 }
 
 module display_visual() {
-  // Glass / panel (iris just in front, no intersecting volumes –
-  // otherwise the OpenSCAD preview renderer outputs z-fighting artefacts)
+  // Circular front lens/aperture face (the bezel masks everything outside it)
+  // over the D-shaped 35.6 x 38.1 mm panel body with its 24 mm flat bottom
+  // and FPC exit behind it.
   color([0.015, 0.015, 0.02])
-    translate([0, DY, 1.2]) cylinder(h = 1.2, r = GLASS_R);
+    translate([0, DY, 1.2]) cylinder(h = 0.12, r = GLASS_R);
+  color([0.03, 0.03, 0.042])
+    translate([0, 0, 1.32])
+      linear_extrude(height = 1.08)
+        display_glass_2d();
   color([0.025, 0.04, 0.075])
     translate([0, DY, 1.18]) cylinder(h = 0.019, r = 16.2);
-  // Round PCB + contact tab
-  color([0.04, 0.15, 0.55]) {
-    translate([0, DY, 2.4]) cylinder(h = 2.0, r = 19.0);
-    box_xyz(-11.5, 11.5, DY - 26.5, DY - 14.0, 2.4, 4.4);
-  }
+  // FPC tail exiting the flat bottom edge towards the PCB header
+  color([0.10, 0.075, 0.045])
+    box_xyz(-5.7, 5.7, DY + GLASS_BOTTOM_REL - 3.35,
+            DY + GLASS_BOTTOM_REL - 0.01, 2.29, 2.38);
+  // Round PCB + 23 mm contact/PCB tab as one clean extruded outline
+  color([0.04, 0.15, 0.55])
+    translate([0, 0, 2.4])
+      linear_extrude(height = 2.0)
+        union() {
+          translate([0, DY]) circle(r = 19.0);
+          translate([-11.5, DY - 26.5])
+            square([23.0, 26.5 - sqrt(19.0 * 19.0 - 11.5 * 11.5)]);
+        }
   // 7-pin header on the tab (RST, CS, DC, SDA, SCL, GND, VCC)
   color([0.02, 0.02, 0.02])
     box_xyz(-8.9, 8.9, DY - 26.1, DY - 23.6, 4.4, 6.9);

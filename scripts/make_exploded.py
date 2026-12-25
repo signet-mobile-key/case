@@ -84,13 +84,14 @@ CALLOUTS = {
 LEGEND = {
     1: (
         "Front shell",
-        "Printed part · 68 × 96 × 21.6 mm. Print front face down; carries the display, "
-        "ESP32 and PWR breakout plus two battery hold-down posts.",
+        "Printed part · 68 × 96 × 21.6 mm. Print front face down; fused corner "
+        "insert blocks, display FPC relief, ESP32/PWR carriers and battery posts.",
     ),
     2: (
         "GC9A01 display module",
-        "1.28″ round IPS, 240 × 240, SPI. Glass, ø38 mm PCB and 7-pin header; clamped "
-        "by three posts on the rear cover.",
+        "1.28″ round IPS, 240 × 240, SPI. Round front aperture/lip over "
+        "35.6 × 38.1 mm flat-bottom glass/FPC exit, ø38 mm PCB and 7-pin header; "
+        "clamped by three rear-cover posts.",
     ),
     3: (
         "ESP32-S3 SuperMini",

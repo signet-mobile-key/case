@@ -79,10 +79,32 @@ class TestFrontShell(CaseTest):
 
     def test_front_lip_and_ring_position_module_without_intruding(self):
         self.assertInside(FRONT, (18.5, 8, 1.8), True, "front wall beside glass pocket")
-        for x, y in ((20.2, 8), (-20.2, 8), (0, 28.2), (0, -12.2)):
+        for x, y in ((20.2, 8), (-20.2, 8), (0, 28.2),
+                     (14.3, -6.3), (-14.3, -6.3)):
             self.assertInside(FRONT, (x, y, 3.0), True, f"centring ring ({x},{y})")
         for x, y in ((18.8, 8), (-18.8, 8), (0, 26.8), (0, -10.8)):
             self.assertInside(FRONT, (x, y, 3.0), False, f"PCB space ({x},{y})")
+
+    def test_display_cutout_has_non_circular_fpc_edge_relief(self):
+        # The LCM is 35.6 x 38.1 mm with a 24 mm flat bottom where the FPC
+        # exits. The visible front aperture stays purely circular; only the
+        # hidden pocket behind the front lip and the ring get the D relief.
+        for p in ((9.5, -7.5, 0.5), (0, -11.0, 0.5)):
+            self.assertInside(FRONT, p, True,
+                              f"circular front aperture keeps lip material {p}")
+        self.assertInside(FRONT, (0, -11.0, 1.0), True,
+                          "front lip masks FPC relief")
+        for p in ((10.5, -8.5, 1.8), (0, -10.5, 1.8), (0, -11.0, 1.4)):
+            self.assertInside(FRONT, p, False, f"FPC-edge pocket relief {p}")
+        self.assertInside(FRONT, (12.6, -7.5, 0.5), True,
+                          "front wall outside circular aperture")
+        self.assertInside(FRONT, (13.0, -8.5, 1.8), True,
+                          "front wall outside flat-edge pocket")
+        # The C-shaped ring must leave a slot for the 23 mm PCB tab and FPC.
+        for p in ((7.0, -12.0, 3.0), (0, -12.2, 3.0), (-7.0, -12.0, 3.0)):
+            self.assertInside(FRONT, p, False, f"display tab/FPC ring slot {p}")
+        for x, y in ((14.3, -6.3), (-14.3, -6.3)):
+            self.assertInside(FRONT, (x, y, 3.0), True, f"ring side arc ({x},{y})")
 
     def test_shell_walls_and_cavity(self):
         self.assertInside(FRONT, (33.0, 0, 10), True, "side wall")
@@ -104,6 +126,33 @@ class TestFrontShell(CaseTest):
                 self.assertInside(FRONT, (x + 2.8 * sx, y, 16.0), True, f"block material {label}")
                 self.assertInside(FRONT, (x, y, 5.0), True, f"boss below insert hole {label}")
                 self.assertInside(FRONT, (x, y, 14.6), True, f"floor below insert hole {label}")
+
+    def test_insert_posts_are_fused_to_outer_corner_walls(self):
+        # The four heat-set insert bosses must be integral with the outer
+        # corner walls, not isolated towers standing in the cavity.
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                label = f"corner ({sx:+d},{sy:+d})"
+                # Insert bore and boss material stay intact.
+                self.assertInside(FRONT, (sx * 23.0, sy * 38.0, 20.0), False,
+                                  f"{label} insert bore preserved")
+                self.assertInside(FRONT, (sx * 23.0, sy * 38.0, 5.0), True,
+                                  f"{label} boss below insert bore preserved")
+                # Material linking the boss to its outer corner/wall.
+                for p in (
+                    (sx * 24.0, sy * 42.6, 8.0),
+                    (sx * 24.0, sy * 42.6, 18.0),
+                    (sx * 26.2, sy * 41.2, 10.0),
+                ):
+                    self.assertInside(FRONT, p, True,
+                                      f"{label} boss fused to outer corner {p}")
+                # Cavity-facing clearances stay open (no inward growth).
+                for p in (
+                    (sx * 18.0, sy * 33.0, 10.0),
+                    (sx * 16.0, sy * 44.0, 10.0),
+                ):
+                    self.assertInside(FRONT, p, False,
+                                      f"{label} inner clearance preserved {p}")
 
     def test_battery_hold_posts_press_cell_forward_of_cover_plate(self):
         for sx in (-1, 1):
