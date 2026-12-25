@@ -57,11 +57,11 @@ photographs. The placeholder electronics show approximate shapes and colours.
 | 1 (2-pack) | GERUI GC9A01 1.28″ round, 7-pin SPI, 2-pack · [ASIN B0DB5MR27T](https://www.amazon.de/dp/B0DB5MR27T) | One display is used; the second is a spare. PCB ø 38 mm, lower tab 23 mm wide. |
 | 1 (2-pack) | AYWHP/XD048 ESP32-S3 SuperMini, 2-pack · [ASIN B0FKH3RLXV](https://www.amazon.de/dp/B0FKH3RLXV) | One board is used; the second is a spare. Board body approx. 22.52 × 18 mm (18 mm wide; USB-C adds ~1.3 mm at the bottom edge), 9 pads per long edge, USB-C at the bottom, BAT pads on the component side near USB-C, loose pin headers. |
 | 1 | Hosifiy 803040 LiPo 3.7 V 1000 mAh, JST 1.25 2-pin · [ASIN B0G5NM9YJ4](https://www.amazon.de/dp/B0G5NM9YJ4) | 8 × 30 × 40 mm, red = +, black = −. |
-| 1 (optional) | JYCONNECTS USB-C breakout, 6 pads · [ASIN B0H49CC9PY](https://www.amazon.de/dp/B0H49CC9PY) | Optional 5 V input at the top. 12 × 15 mm, pads VBUS/GND/CC1/CC2/D+/D−, 2.54 mm pitch, 5.1 kΩ on CC1/CC2. Listing quantity is inconsistent (10 or 5 pcs) – irrelevant for this project. |
+| 1 (optional) | JYCONNECTS USB-C breakout, 6 pads · [ASIN B0H49CC9PY](https://www.amazon.de/dp/B0H49CC9PY) | Optional 5 V input at the top. The pictured board measures **21.6 × 12.8 mm** (the listing's “12 × 15 mm” is wrong), with two mounting holes ~16.2 mm apart, pads GND/VBUS/CC1/CC2/D+/D− at 2.54 mm pitch and 5.1 kΩ on CC1/CC2. Verify the physical board width and hole spacing before printing. Listing quantity is inconsistent (10 or 5 pcs) – irrelevant for this project. |
 | 1 | Schottky diode **D1**, e.g. 1N5819, SS14 or SS34 (≥ 1 A, ≥ 40 V) | **Required** if the top and bottom USB-C ports can be powered from 5 V at the same time. Otherwise connect only one source at a time. |
 | 4 | M3×8 countersunk screws | For the rear cover; 90° countersink, head diameter ≤ 6.4 mm. |
 | 4 | **CNC Kitchen M3 standard** heat-set inserts (5.7 mm long, 4.6 mm knurl OD) | Model has ø 4.2 mm CAD bores × 6.8 mm deep in the four front-shell bosses (4.0 mm datasheet hole plus 0.2 mm for FDM shrink). M3 short inserts use the same diameter but only need 4 mm depth; M3 Voron inserts need ø 4.4 mm — adjust `INSERT_R`/`INSERT_DEPTH`. |
-| 2 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and 11 × 9 mm (PWR) | Stuck on the two rear-cover pressure platens; presses the boards onto their carriers and absorbs component height. |
+| 2 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and 18 × 9 mm (PWR) | Stuck on the two rear-cover pressure platens; presses the boards onto their carriers and absorbs component height. |
 | – | 26–28 AWG silicone wire, heat-shrink tubing, solder; optional JST 1.25 socket/adapter | Wiring; do not crush the battery cable or leave it without strain relief. |
 | – | 5 V USB-C power supply, ≥ 1 A (1.5–2 A recommended), USB-C cable | For charging/operation; a data cable for programming via the bottom port. |
 
@@ -96,8 +96,11 @@ or the insert holes.
   display ring) to ø 3.6 mm at the contact tip.
 - ESP32 board channel 18.5 mm between the rails (0.25 mm clearance to the
   actual 18 mm-wide, 22.52 mm-long PCB). The optional PWR board channel is
-  15.5 mm wide. Both channels are closed at the rear by foam-lined platens on
-  the rear cover; the ESP32 platen is 16.4 mm wide to press the wider board.
+  22.1 mm wide for the pictured 21.6 × 12.8 mm breakout, and two tapered
+  locating posts under its mounting holes (16.2 mm apart) stop it sliding when
+  the cover is open. Both channels are closed at the rear by foam-lined platens
+  on the rear cover; the ESP32 platen is 16.4 mm wide and the PWR platen
+  19.6 mm wide to press the actual boards.
 - Display ring inside ø 38.3 mm (PCB ø 38 mm), glass pocket ø 35.9 mm.
 - Rear-cover alignment: four tapered ribs on the hidden inner face slip inside
   the front-shell cavity at the top, bottom, left and right wall midpoints.
@@ -105,10 +108,13 @@ or the insert holes.
   radial clearance to the cavity wall. They centre the cover before the four
   M3 screws are tightened; no receiver holes are needed in the front shell.
 - Caution: display glass thickness, the exact position of the USB-C socket and
-  the board dimensions are derived from listings/images and the real board
-  (22.52 × 18 mm body, verified against the photo/listing; the earlier 24 ×
-  12 mm assumption was wrong). If anything differs, print a test piece or
-  adjust the model first.
+  the board dimensions are derived from the real boards/photos (ESP32-S3 body
+  22.52 × 18 mm; red PWR breakout 21.6 × 12.8 mm with holes ~16.2 mm apart).
+  The ESP32 was earlier wrongly assumed to be 24 × 12 mm and the PWR board
+  15 × 12 mm; both carrier widths and rear retainers were corrected. The PWR
+  hole spacing is inferred from the photo (Amazon's listing claims “12 × 15 mm”
+  and 1.0 mm holes), so measure the physical breakout before printing and
+  adjust `PWR_BOARD_HX/H`, `PWR_PIN_X/Y/R` if needed.
 
 ## Assembly
 
@@ -144,8 +150,11 @@ or the insert holes.
    When the rear cover is fitted, its foam-lined platen presses the PCB onto the
    carrier and closes the channel.
 7. **Fit the PWR breakout (if used):** place it on the upper carrier from the
-   rear, USB-C socket in the top slot, pads facing rearward. Like the ESP32, it
-   is retained by the rear-cover foam-lined platen when the case is closed.
+   rear, USB-C socket in the top slot, pads facing rearward, and push the two
+   mounting holes over the carrier's locating posts. The posts keep it from
+   sliding with the cover open; the rear-cover foam-lined platen presses it
+   down when closed. If the holes are only 1 mm in diameter, tell me / reduce
+   `PWR_PIN_R` before printing.
 8. **Fit the display:** insert it from the rear into the ring with the glass
    facing forward; the contact tab points down. When the cover is closed, the
    three tapered retaining posts hold it with 0.2 mm preload – do not tilt it

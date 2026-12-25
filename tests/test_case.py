@@ -164,10 +164,13 @@ class TestFrontShell(CaseTest):
             self.assertInside(FRONT, p, False, f"tab space {p}")
 
     def test_power_breakout_envelope_above_display_is_free(self):
-        # Breakout board: x ±7.5, y 32.1 … 44.1, z 8.0 … 9.6
+        # The pictured red 6-pin USB-C breakout is 21.6 x 12.8 mm, not 15 x 12 mm.
+        # y 31.3 … 44.1, z 8.0 … 9.6; its outer edges and the old 15 mm rail
+        # positions must all be air.
         for z in (8.2, 8.8, 9.4):
-            for x, y in ((0, 32.3), (0, 40.0), (0, 44.0), (7.2, 34.0), (7.2, 44.0), (-7.2, 36.0)):
-                self.assertInside(FRONT, (x, y, z), False, f"PWR envelope ({x},{y},{z})")
+            for x, y in ((0, 32.3), (0, 40.0), (0, 44.0), (10.4, 34.0), (10.4, 44.0),
+                         (-10.4, 36.0), (8.4, 40.0), (-8.4, 40.0)):
+                self.assertInside(FRONT, (x, y, z), False, f"21.6 mm PWR envelope ({x},{y},{z})")
 
     def test_power_breakout_bay_top_center_and_usb_c_opening(self):
         for z in (9.0, 11.25, 13.8):
@@ -177,14 +180,26 @@ class TestFrontShell(CaseTest):
         self.assertInside(FRONT, (6.5, 47.0, 11.0), True, "top wall beside PWR opening")
         # Carrier, rails, stops
         self.assertInside(FRONT, (0, 40.0, 5.0), True, "PWR carrier")
-        self.assertInside(FRONT, (6.0, 40.0, 6.0), True, "PWR carrier wide enough")
         self.assertInside(FRONT, (0, 29.5, 5.0), False, "below PWR carrier (above ring)")
         self.assertInside(FRONT, (0, 40.0, 8.2), False, "PWR board channel")
-        self.assertInside(FRONT, (8.4, 40.0, 9.0), True, "PWR rail right")
-        self.assertInside(FRONT, (-8.4, 40.0, 9.0), True, "PWR rail left")
-        self.assertInside(FRONT, (3.5, 31.0, 9.2), True, "PWR stop right")
-        self.assertInside(FRONT, (-3.5, 31.0, 9.2), True, "PWR stop left")
-        self.assertInside(FRONT, (0, 31.0, 9.2), False, "centre between PWR stops free")
+        self.assertInside(FRONT, (11.1, 40.0, 5.0), True, "PWR carrier wide enough")
+        self.assertInside(FRONT, (11.75, 40.0, 9.0), True, "PWR rail right")
+        self.assertInside(FRONT, (-11.75, 40.0, 9.0), True, "PWR rail left")
+        self.assertInside(FRONT, (8.0, 30.7, 9.2), True, "PWR stop right")
+        self.assertInside(FRONT, (-8.0, 30.7, 9.2), True, "PWR stop left")
+        self.assertInside(FRONT, (0, 30.7, 9.2), False, "centre between PWR stops free")
+
+    def test_power_breakout_mounting_holes_are_engaged_by_posts(self):
+        # The breakout has two plated mounting holes ~16.2 mm apart, ~2.7 mm
+        # below the connector edge; posts on the carrier locate the board.
+        for sx in (-1, 1):
+            x = sx * 8.12
+            y = 44.1 - 2.7
+            for z in (8.4, 9.0, 10.2):
+                self.assertInside(FRONT, (x, y, z), True, f"PWR locating post z={z}")
+            self.assertInside(FRONT, (x - sx * 1.3, y, 10.2), False, "air beside PWR locating post")
+            self.assertInside(FRONT, (x, y - 1.3, 10.2), False, "air beside PWR locating post (Y)")
+            self.assertInside(FRONT, (x, y, 10.9), False, "PWR locating post ends above PCB")
 
 
 class TestBackCover(CaseTest):
@@ -274,9 +289,12 @@ class TestBackCover(CaseTest):
             self.in_back(p, False, f"foam space in front of ESP32 retainer {p}")
         for p in ((0, -40.0, 12.0), (0, -23.0, 12.0)):
             self.in_back(p, False, f"ESP32 retainer clear of USB-C/antenna {p}")
-        # PWR retainer: x ±6.0, y 32.6 … 42.8, face at z = 11.4
-        for p in ((0, 37.0, 15.0), (4.5, 35.0, 12.0), (-4.5, 40.5, 12.0)):
+        # PWR retainer widened for the 21.6 mm board: x ±9.8, y 32.6 … 42.8
+        for p in ((0, 37.0, 15.0), (4.5, 35.0, 12.0), (-4.5, 40.5, 12.0),
+                  (9.0, 37.0, 12.0), (-9.0, 37.0, 12.0)):
             self.in_back(p, True, f"PWR retainer body {p}")
+        for p in ((10.3, 37.0, 12.0), (-10.3, 37.0, 12.0)):
+            self.in_back(p, False, f"PWR retainer outside 21.6 mm platen width {p}")
         for p in ((0, 37.0, 11.0), (0, 37.0, 11.3)):
             self.in_back(p, False, f"foam space in front of PWR retainer {p}")
         for p in ((0, 44.0, 12.0), (0, 31.8, 12.0)):

@@ -99,8 +99,8 @@ LEGEND = {
     ),
     4: (
         "USB-C 5 V breakout",
-        "Optional: 15 × 12 mm, VBUS and GND only. Top USB-C port; CC1/CC2/D+/D− stay "
-        "unconnected. Omit with power_port=false.",
+        "Optional: 21.6 × 12.8 mm pictured board, VBUS/GND only. Top USB-C; holes on locating "
+        "posts. Omit with power_port=false.",
     ),
     5: (
         "D1 Schottky diode",

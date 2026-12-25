@@ -120,23 +120,33 @@ USB_DATA_H = 5.5;
 USB_DATA_R = 1.6;
 
 /* [Power-Breakout JYCONNECTS – 5 V only] */
-// Board 15 (X) × 12 (Y), connector at the top, pads towards the rear (+Z).
-PWR_BOARD_HX = 7.5;
-PWR_BOARD_H = 12.0;
-PWR_BOARD_Y0 = 32.1;
+// Red 6-pin USB-C breakout measured from the supplied photo: 21.6 (X) × 12.8 (Y).
+// Connector at the top, six solder pads along the bottom edge, two plated
+// mounting holes near the top edge. Keep the top edge at 44.1 so the USB-C
+// receptacle and top-wall slot stay aligned.
+PWR_BOARD_HX = 10.8;
+PWR_BOARD_H = 12.8;
+PWR_BOARD_Y0 = 31.3;
 PWR_BOARD_Y1 = PWR_BOARD_Y0 + PWR_BOARD_H; // 44.1
-PWR_PLINTH_HX = 8.2;
+PWR_PLINTH_HX = 11.5;
 PWR_PLINTH_Y0 = 30.0;    // 0.6 mm gap to the display ring (which ends at y = 29.4)
 PWR_PLINTH_Y1 = 48.0;    // into the top wall
-PWR_RAIL_IN = 7.75;      // 0.25 mm clearance
-PWR_RAIL_OUT = 9.05;
-PWR_RAIL_Y0 = 34.0;
+PWR_RAIL_IN = PWR_BOARD_HX + 0.25; // 0.25 mm side clearance
+PWR_RAIL_OUT = PWR_RAIL_IN + 1.4;
+PWR_RAIL_Y0 = 33.0;
 PWR_RAIL_Y1 = 45.8;
-PWR_STOP_X0 = 2.2;
-PWR_STOP_X1 = 5.0;
+PWR_STOP_X0 = 6.6;
+PWR_STOP_X1 = 9.8;
 PWR_STOP_Y0 = 30.0;
-PWR_STOP_Y1 = PWR_BOARD_Y0 - 0.25; // 31.85
+PWR_STOP_Y1 = PWR_BOARD_Y0 - 0.25; // 31.05
 PWR_STOP_Z1 = 10.2;
+// Mounting holes measured from the photo: 16.24 mm apart, 2.7 mm below the
+// connector edge. The posts are deliberately slightly under the observed
+// 2.2–2.5 mm hole size. Measure the physical board before first use.
+PWR_PIN_X = PWR_BOARD_HX - 2.68;   // 8.12 -> 16.24 mm spacing
+PWR_PIN_Y = PWR_BOARD_Y1 - 2.70;   // 41.4
+PWR_PIN_R = 0.85;
+PWR_PIN_Z1 = 10.4;       // 0.8 mm above the seated PCB; stays in the foam gap
 USB_PWR_Z = 11.25;
 USB_PWR_W = 10.6;
 USB_PWR_H = 5.5;
@@ -151,7 +161,7 @@ RETAIN_FOAM_T = 2.0;     // takes up the 1.8 mm gap to the PCB at z = 9.6
 ESP_RETAIN_HX = 8.2;     // presses across the actual 18 mm-wide board
 ESP_RETAIN_Y0 = -36.8;   // starts above the USB-C receptacle
 ESP_RETAIN_Y1 = -23.6;   // clears the antenna at the new Y1 = -21.48 top edge
-PWR_RETAIN_HX = 6.0;
+PWR_RETAIN_HX = 9.8;     // presses across the actual 21.6 mm-wide board
 PWR_RETAIN_Y0 = 32.6;
 PWR_RETAIN_Y1 = 42.8;    // stops below the USB-C receptacle
 
@@ -296,6 +306,11 @@ module pwr_carrier() {
   // Stops at the bottom of the breakout, full height from the floor
   for (sx = [-1, 1])
     xbox(sx, PWR_STOP_X0, PWR_STOP_X1, PWR_STOP_Y0, PWR_STOP_Y1, 2.0, PWR_STOP_Z1);
+  // Two tapered locating posts engage the breakout's mounting holes. They
+  // stop 0.8 mm above the PCB so the foam/platen still presses it down.
+  for (sx = [-1, 1])
+    translate([sx * PWR_PIN_X, PWR_PIN_Y, 8.0])
+      cylinder(h = PWR_PIN_Z1 - 8.0, r1 = 1.05, r2 = PWR_PIN_R);
 }
 
 module battery_hold_posts() {
@@ -578,7 +593,7 @@ module esp_visual() {
 }
 
 module pwr_visual() {
-  // Red breakout board 15 × 12, pads/connector towards the top/rear
+  // Red 6-pin breakout: 21.6 × 12.8 mm; connector at top, pads at bottom.
   color([0.62, 0.05, 0.04])
     box_xyz(-PWR_BOARD_HX, PWR_BOARD_HX, PWR_BOARD_Y0, PWR_BOARD_Y1, 8.0, 9.6);
   // USB-C receptacle (extends beyond the board edge at the top)
@@ -586,10 +601,21 @@ module pwr_visual() {
     box_xyz(-4.45, 4.45, PWR_BOARD_Y1 - 0.4, PWR_BOARD_Y1 + 1.35, 9.6, 12.9);
   color([0.02, 0.02, 0.02])
     box_xyz(-3.8, 3.8, PWR_BOARD_Y1 + 1.3, PWR_BOARD_Y1 + 1.4, 10.05, 12.45);
-  // 6 solder pads VBUS, GND, CC1, D-, D+, CC2
+  // Two mounting holes (visual rings; the carrier posts engage them)
+  color([0.82, 0.82, 0.78])
+    for (sx = [-1, 1])
+      translate([sx * PWR_PIN_X, PWR_PIN_Y, 9.6]) cylinder(h = 0.08, r = 1.25);
+  color([0.12, 0.06, 0.05])
+    for (sx = [-1, 1])
+      translate([sx * PWR_PIN_X, PWR_PIN_Y, 9.68]) cylinder(h = 0.08, r = 0.95);
+  // 6 solder pads GND, VBUS, CC1, CC2, D+, D-
   color([0.9, 0.75, 0.25])
     for (i = [0:5])
-      translate([(i - 2.5) * 2.54, PWR_BOARD_Y0 + 9.2, 9.6]) cylinder(h = 0.12, r = 0.75);
+      translate([(i - 2.5) * 2.54, PWR_BOARD_Y0 + 0.9, 9.6]) cylinder(h = 0.12, r = 0.75);
+  // Two 5.1 kΩ CC resistors between pads and holes
+  color([0.16, 0.16, 0.18])
+    for (sx = [-1, 1])
+      translate([sx * 3.6, PWR_BOARD_Y0 + 4.4, 9.6]) box_xyz(-0.8, 0.8, -0.6, 0.6, 0, 0.35);
 }
 
 module case_upright() {
