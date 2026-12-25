@@ -103,7 +103,7 @@ coordinate system; the enclosure is shown and used without a stand.
 | Rear-cover board retainers | ESP32 platen x = ±8.2, y = −36.8 … −23.6, face z = 11.4, grows from the plate to z = 21.85. PWR retainer: two side legs x = ±(5.5 … 9.8), y = 32.6 … 40.2, same face, leaving the center open for the ~8.94 mm-wide USB-C shell that projects ~7.4 mm inward from the top edge and rises to z = 12.9. Both clear their connectors and the ESP antenna. A 2 mm foam pad on the ESP32 platen and two ~4 × 7 mm foam strips on the PWR legs bridge the 1.8 mm gap to the PCB at z = 9.6 and press the boards onto their carriers |
 | Rear-cover alignment ribs | Four tapered guide ribs on the cover inner face at the cavity-wall midpoints. At the plate: top/bottom ribs x = ±4.0, y = ±(43.8 … 45.4); left/right ribs y = ±4.0, x = ±(29.8 … 31.4); 1.6 mm thick, z = 18.35 … 21.85 (3.5 mm protrusion). Lead-in at the free tip z = 18.35, 0.2 mm radial clearance to the cavity walls. They centre the cover before the four screws are tightened and require no receiver holes |
 | USB-C data/power, bottom | Slot x = ±6.0, z = 8.5 … 14.0, r = 1.6, through the bottom wall y = −48 … −45.6; covers the top-mounted socket (z 9.6 … 12.9) |
-| PWR breakout (optional) | Pictured PCB 21.6 (X) × 12.8 (Y) × 1.6 (Z), x = ±10.8, y = 31.3 … 44.1, z = 8.0 … 9.6, socket facing up; the USB-C receptacle is ~8.94 mm wide and projects ~7.4 mm inward from the top edge (to y ≈ 36.7), reaching z = 12.9; carrier x = ±11.5, y = 30.0 … 48.0, z = 2.0 … 8.0; rails x = ±(11.05 … 12.45), y = 33.0 … 45.8, z = 7.4 … 10.8; stops x = ±(6.6 … 9.8), y = 30.0 … 31.05, z = 2.0 … 10.2; two tapered locating posts r = 1.05 base / 0.85 tip at x = ±8.12, y = 41.4, z = 8.0 … 10.4 engaging the mounting holes (~16.2 mm apart, ~2.2–2.5 mm hole in photo; listing says 1.0 mm, so verify the physical board) |
+| PWR breakout (optional) | Pictured PCB 21.6 (X) × 12.8 (Y) × 1.6 (Z), x = ±10.8, y = 31.3 … 44.1, z = 8.0 … 9.6, socket facing up; the USB-C receptacle is ~8.94 mm wide and projects ~7.4 mm inward from the top edge (to y ≈ 36.7), reaching z = 12.9; carrier x = ±12.45, y = 30.0 … 48.0, z = 2.0 … 8.0 (extends under the full rail width); rails x = ±(11.05 … 12.45), y = 31.55 … 43.85, z = 7.4 … 10.8 (flush within the board span, fully supported by the carrier); stops x = ±(6.6 … 9.8), y = 30.0 … 31.05, z = 2.0 … 10.2; two tapered locating posts r = 1.05 base / 0.85 tip at x = ±8.12, y = 41.4, z = 8.0 … 10.4 engaging the mounting holes (~16.2 mm apart, ~2.2–2.5 mm hole in photo; listing says 1.0 mm, so verify the physical board) |
 | USB-C 5 V input, top | Slot x = ±5.3, z = 8.5 … 14.0, r = 1.6, through the top wall y = 45.0 … 48.0 |
 | Screw bosses / inserts | Bosses r = 4.2 at (±23.0, ±38.0), z = 2.0 … 21.6 (full height), each fused to its outer corner by a solid full-height corner web filling the quadrant from the boss centre to the corner. The web is clipped 0.8 mm inside the outer envelope (overlapping 1.6 mm into the 2.4 mm wall), so the outer footprint and cavity-facing clearances stay unchanged. Blind insert bore **r = 2.1 (ø 4.2), 6.8 mm deep (z = 14.8 … 21.6)** for CNC Kitchen M3 standard inserts (5.7 mm long, 4.6 mm knurl OD; 4.0 mm datasheet hole + 0.2 mm FDM allowance) with lead-in chamfer; rear cover holes r = 1.7, countersink r = 3.2 to z = 22.75 (90°, for M3 countersunk head) |
 | Ventilation | 5 vertical slots, width 1.6, length 3.0 (r = 0.8), x = −8, −4, 0, 4, 8, centre **y = −41.5 (so y = −43.0 … −40.0)**, through the rear cover behind the lower end of the ESP32 (board y = −44 … −20) and **below the ESP32 retainer platen (which ends at y = −36.8)**. The vent path is clear from z = 21.0 outward, so no cover structure blocks it. Air enters through the bottom USB-C slot and exits these rear slots; no fan. The old y = 30.2 slots above the battery/PWR bay and the first y = −33.0 attempt behind the platen were removed. |
@@ -135,14 +135,17 @@ coordinate system; the enclosure is shown and used without a stand.
   variation is absorbed; its footprint stops above the USB-C receptacle
   (y = −37.4) and below the antenna end (y = −23.6).
 - **PWR breakout (optional):** held like the ESP32 board by its own carrier,
-  rails, stops and two foam-lined rear-cover side legs. The legs press the outer
-  edges of the PCB while leaving the center open for the USB-C shell, which
-  projects most of the way across this small breakout and is taller than the
-  foam gap. In addition, two tapered posts on the carrier rise through the
-  breakout's two mounting holes to keep it from sliding when the cover is open.
-  The posts stop at z = 10.4, 0.8 mm above the seated PCB, inside the foam gap
-  and 1.0 mm below the platen face at z = 11.4; the legs stop at y = 40.2,
-  before the posts at y = 41.4.
+  rails, stops and two foam-lined rear-cover side legs. The carrier plate is
+  widened to x = ±12.45 to sit under the whole rail width, and the rails end at
+  y = 31.55 … 43.85, inside the 31.3 … 44.1 board span, so neither rail hangs
+  over the plate or past the board's top edge (which PrusaSlicer would mark as
+  an overhang). The legs press the outer edges of the PCB while leaving the
+  center open for the USB-C shell, which projects most of the way across this
+  small breakout and is taller than the foam gap. In addition, two tapered
+  posts on the carrier rise through the breakout's two mounting holes to keep
+  it from sliding when the cover is open. The posts stop at z = 10.4, 0.8 mm
+  above the seated PCB, inside the foam gap and 1.0 mm below the platen face at
+  z = 11.4; the legs stop at y = 40.2, before the posts at y = 41.4.
 - **Battery:** the rear-cover tray now has full-depth walls (z = 13.2 … 22.0)
   around the whole 8 mm cell instead of a shallow lip. When the cover is
   closed, two front-shell posts at the upper cell corners press the cell
@@ -272,7 +275,8 @@ rules of thumb and must be measured on the finished device.
 
 - **Front shell:** front face on the bed (z = 0), outer bevel 45°, all internal
   features grow upwards. No supports needed; the stops are short overhangs from
-  the carrier structure. The four insert bosses are fused into solid corner
+  the carrier structure, and the PWR rails sit on the widened carrier plate
+  instead of overhanging it laterally. The four insert bosses are fused into solid corner
   webs that grow as part of the outer corner perimeter, rather than isolated
   towers, avoiding weak posts and print-head travel/jump artifacts. The two
   battery hold posts are tapered cones with a 9° side slope and wide bases

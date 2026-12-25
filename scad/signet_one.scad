@@ -154,13 +154,15 @@ PWR_BOARD_HX = 10.8;
 PWR_BOARD_H = 12.8;
 PWR_BOARD_Y0 = 31.3;
 PWR_BOARD_Y1 = PWR_BOARD_Y0 + PWR_BOARD_H; // 44.1
-PWR_PLINTH_HX = 11.5;
-PWR_PLINTH_Y0 = 30.0;    // 0.6 mm gap to the display ring (which ends at y = 29.4)
-PWR_PLINTH_Y1 = 48.0;    // into the top wall
 PWR_RAIL_IN = PWR_BOARD_HX + 0.25; // 0.25 mm side clearance
 PWR_RAIL_OUT = PWR_RAIL_IN + 1.4;
-PWR_RAIL_Y0 = 33.0;
-PWR_RAIL_Y1 = 45.8;
+PWR_RAIL_Y0 = PWR_BOARD_Y0 + 0.25;
+PWR_RAIL_Y1 = PWR_BOARD_Y1 - 0.25;
+// The carrier plate extends under the full rail width so the rails do not
+// overhang it, and the rails stop flush within the board's Y span.
+PWR_PLINTH_HX = PWR_RAIL_OUT;
+PWR_PLINTH_Y0 = 30.0;    // 0.6 mm gap to the display ring (which ends at y = 29.4)
+PWR_PLINTH_Y1 = 48.0;    // into the top wall
 PWR_STOP_X0 = 6.6;
 PWR_STOP_X1 = 9.8;
 PWR_STOP_Y0 = 30.0;

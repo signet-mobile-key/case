@@ -253,6 +253,18 @@ class TestFrontShell(CaseTest):
         self.assertInside(FRONT, (11.1, 40.0, 5.0), True, "PWR carrier wide enough")
         self.assertInside(FRONT, (11.75, 40.0, 9.0), True, "PWR rail right")
         self.assertInside(FRONT, (-11.75, 40.0, 9.0), True, "PWR rail left")
+        # Rails sit fully on the carrier plinth, end before the board's top
+        # edge instead of overhanging it, and extend down to the board's
+        # lower edge rather than leaving a 1.7 mm gap.
+        self.assertInside(FRONT, (12.1, 40.0, 5.0), True,
+                          "PWR carrier supports full rail width")
+        self.assertInside(FRONT, (12.35, 40.0, 7.3), True,
+                          "PWR carrier supports the rail's outer edge")
+        for p in ((11.75, 44.5, 9.0), (11.75, 45.4, 9.0),
+                  (-11.75, 44.5, 9.0)):
+            self.assertInside(FRONT, p, False, f"PWR rail past board top {p}")
+        for p in ((11.75, 32.0, 9.0), (-11.75, 32.0, 9.0)):
+            self.assertInside(FRONT, p, True, f"PWR rail beside lower board edge {p}")
         self.assertInside(FRONT, (8.0, 30.7, 9.2), True, "PWR stop right")
         self.assertInside(FRONT, (-8.0, 30.7, 9.2), True, "PWR stop left")
         self.assertInside(FRONT, (0, 30.7, 9.2), False, "centre between PWR stops free")

@@ -74,7 +74,7 @@ The two STL files are already oriented correctly and need **no supports**.
 
 | Part | File | Orientation | Notes |
 |---|---|---|---|
-| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
+| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The PWR rails sit entirely on their widened carrier plate and end inside the board's Y span, avoiding lateral unsupported overhangs. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
 | Rear cover | `stl/back_cover.stl` | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
 
 Starting points: 0.4 mm nozzle, 0.2 mm layers, 3 walls, 15–20 % infill, 4–5
@@ -100,9 +100,11 @@ or the insert holes.
   plugging in a YubiKey pushes the board inward against the rear stops instead
   of letting it slide toward the display. The rear stops are split side blocks
   so the centre stays open for the display leads. The optional PWR board channel is
-  22.1 mm wide for the pictured 21.6 × 12.8 mm breakout, and two tapered
-  locating posts under its mounting holes (16.2 mm apart) stop it sliding when
-  the cover is open. Both channels are closed at the rear by foam-lined
+  22.1 mm wide for the pictured 21.6 × 12.8 mm breakout; its guide rails sit
+  fully on a 24.9 mm-wide carrier plate and stop 0.25 mm inside the board's
+  lower and upper edges, so there are no unsupported rail overhangs for the
+  slicer to flag. Two tapered locating posts under its mounting holes
+  (16.2 mm apart) stop it sliding when the cover is open. Both channels are closed at the rear by foam-lined
   retainers on the rear cover: the ESP32 platen is 16.4 mm wide, and the PWR
   breakout has two side legs (x = ±5.5 … ±9.8 mm, y = 32.6 … 40.2 mm) that
   press its outer edges while leaving the center open for the USB-C shell. The
