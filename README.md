@@ -61,7 +61,7 @@ photographs. The placeholder electronics show approximate shapes and colours.
 | 1 | Schottky diode **D1**, e.g. 1N5819, SS14 or SS34 (≥ 1 A, ≥ 40 V) | **Required** if the top and bottom USB-C ports can be powered from 5 V at the same time. Otherwise connect only one source at a time. |
 | 4 | M3×8 countersunk screws | For the rear cover; 90° countersink, head diameter ≤ 6.4 mm. |
 | 4 | **CNC Kitchen M3 standard** heat-set inserts (5.7 mm long, 4.6 mm knurl OD) | Model has ø 4.2 mm CAD bores × 6.8 mm deep in the four front-shell corner bosses, each fused into the outer corner/wall by a solid corner web (4.0 mm datasheet hole plus 0.2 mm for FDM shrink). M3 short inserts use the same diameter but only need 4 mm depth; M3 Voron inserts need ø 4.4 mm — adjust `INSERT_R`/`INSERT_DEPTH`. |
-| 2 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and 18 × 9 mm (PWR) | Stuck on the two rear-cover pressure platens; presses the boards onto their carriers and absorbs component height. |
+| 3 small pieces | 2 mm self-adhesive foam tape (EVA or silicone), approx. 10 × 13 mm (ESP32) and two strips about 4 × 7 mm (PWR side legs) | Stuck on the rear-cover pressure platen/legs; presses the boards onto their carriers and absorbs component height. Keep the PWR center clear for the USB-C shell. |
 | – | 26–28 AWG silicone wire, heat-shrink tubing, solder; optional JST 1.25 socket/adapter | Wiring; do not crush the battery cable or leave it without strain relief. |
 | – | 5 V USB-C power supply, ≥ 1 A (1.5–2 A recommended), USB-C cable | For charging/operation; a data cable for programming via the bottom port. |
 
@@ -95,12 +95,20 @@ or the insert holes.
   off or shaken. Each post narrows from ø 7.2 mm at its base (merged into the
   display ring) to ø 3.6 mm at the contact tip.
 - ESP32 board channel 18.5 mm between the rails (0.25 mm clearance to the
-  actual 18 mm-wide, 22.52 mm-long PCB). The optional PWR board channel is
+  actual 18 mm-wide, 22.52 mm-long PCB). Lower stops at the USB-port edge and
+  two rear stops just behind the board's opposite edge capture it axially:
+  plugging in a YubiKey pushes the board inward against the rear stops instead
+  of letting it slide toward the display. The rear stops are split side blocks
+  so the centre stays open for the display leads. The optional PWR board channel is
   22.1 mm wide for the pictured 21.6 × 12.8 mm breakout, and two tapered
   locating posts under its mounting holes (16.2 mm apart) stop it sliding when
-  the cover is open. Both channels are closed at the rear by foam-lined platens
-  on the rear cover; the ESP32 platen is 16.4 mm wide and the PWR platen
-  19.6 mm wide to press the actual boards.
+  the cover is open. Both channels are closed at the rear by foam-lined
+  retainers on the rear cover: the ESP32 platen is 16.4 mm wide, and the PWR
+  breakout has two side legs (x = ±5.5 … ±9.8 mm, y = 32.6 … 40.2 mm) that
+  press its outer edges while leaving the center open for the USB-C shell. The
+  receptacle projects roughly 7.4 mm inward from the breakout's top edge and
+  rises ~3.3 mm above its PCB; a full-width central platen cannot clear it and
+  would stop the cover closing.
 - Display LCM outline 35.6 × 38.1 mm with a 24 mm flat bottom FPC exit
   (top y = +25.8 mm, bottom y = −12.3 mm). The visible front aperture remains
   purely circular (ø 33.4 mm, R 16.7 mm round profile); the front lip masks
@@ -128,7 +136,9 @@ or the insert holes.
   15 × 12 mm; both carrier widths and rear retainers were corrected. The PWR
   hole spacing is inferred from the photo (Amazon's listing claims “12 × 15 mm”
   and 1.0 mm holes), so measure the physical breakout before printing and
-  adjust `PWR_BOARD_HX/H`, `PWR_PIN_X/Y/R` if needed.
+  adjust `PWR_BOARD_HX/H`, `PWR_PIN_X/Y/R` if needed. The USB-C shell depth is
+  also derived from the photo/standard 16-pin receptacle proportions; the
+  split PWR retainer legs clear it regardless of where the center stays open.
 
 ## Assembly
 
@@ -159,16 +169,18 @@ or the insert holes.
    solder joints. D+/D−/CC1/CC2 remain unconnected.
 6. **Fit the board:** slide the ESP32 onto the lower carrier from the rear, with
    the USB-C socket at the bottom opening and the component side (including the
-   BAT pads) facing rearward. The rails guide it laterally and the lower stops
-   take the insertion force. Make sure the socket sits cleanly in the slot.
+   BAT pads) facing rearward. The rails guide it laterally; the lower stops and
+   rear stops behind its top edge capture it axially, so USB insertion force is
+   taken by the rear stops. Make sure the socket sits cleanly in the slot.
    When the rear cover is fitted, its foam-lined platen presses the PCB onto the
    carrier and closes the channel.
 7. **Fit the PWR breakout (if used):** place it on the upper carrier from the
    rear, USB-C socket in the top slot, pads facing rearward, and push the two
    mounting holes over the carrier's locating posts. The posts keep it from
-   sliding with the cover open; the rear-cover foam-lined platen presses it
-   down when closed. If the holes are only 1 mm in diameter, tell me / reduce
-   `PWR_PIN_R` before printing.
+   sliding with the cover open; the rear-cover's two foam-lined side legs press
+   its outer edges down when closed, leaving the USB-C shell clear in the
+   center. If the holes are only 1 mm in diameter, tell me / reduce `PWR_PIN_R`
+   before printing.
 8. **Fit the display:** insert it from the rear into the ring with the glass
    facing forward; the flat bottom/FPC exit and 23 mm contact tab point down
    into the hidden pocket relief notch (behind the round front lip) and C-ring
@@ -184,9 +196,10 @@ or the insert holes.
 9. **Insert the battery:** place it in the full-depth tray of the rear cover
    (behind the display). Route the leads to the board with some slack and keep
    them away from sharp edges.
-10. **Fit the foam pads and close the case:** stick the 2 mm foam pads onto the
-    faces of the two rectangular retainer platens on the rear cover (ESP32 and,
-    if used, PWR). Fit the rear cover so the four tapered alignment ribs slide
+10. **Fit the foam pads and close the case:** stick the 2 mm foam pad onto the
+    ESP32 retainer platen and the two narrow strips onto the PWR side legs (if
+    used) on the rear cover; keep the PWR center open for the USB-C shell. Fit
+    the rear cover so the four tapered alignment ribs slide
     just inside the front-shell cavity walls, centring the cover. Tighten the
     4 × M3×8 countersunk screws evenly in a cross pattern (not too tight;
     plastic/inserts). The foam compresses the boards onto their carriers, and

@@ -131,6 +131,15 @@ ESP_STOP_X1 = 8.6;
 ESP_STOP_Y0 = -45.6;
 ESP_STOP_Y1 = -44.25;    // 0.25 mm clearance to the board's lower edge
 ESP_STOP_Z1 = 8.3;       // stays below the bottom USB-C opening (z >= 8.5)
+// Rear stops behind the board's top edge take the inward (+Y) insertion force
+// when a YubiKey is plugged into the bottom USB-C port. Split side blocks keep
+// the centre open for the display leads.
+ESP_BACK_STOP_X0 = 6.6;
+ESP_BACK_STOP_X1 = 8.6;
+ESP_BACK_STOP_Y0 = ESP_BOARD_Y1 + 0.25; // 0.25 mm clearance to top edge
+ESP_BACK_STOP_Y1 = ESP_BACK_STOP_Y0 + 0.85;
+ESP_BACK_STOP_Z0 = 2.0;
+ESP_BACK_STOP_Z1 = 10.8;
 USB_DATA_Z = 11.25;      // receptacle sits on top of the PCB (z 9.6 … 12.9)
 USB_DATA_W = 12.0;
 USB_DATA_H = 5.5;
@@ -178,9 +187,15 @@ RETAIN_FOAM_T = 2.0;     // takes up the 1.8 mm gap to the PCB at z = 9.6
 ESP_RETAIN_HX = 8.2;     // presses across the actual 18 mm-wide board
 ESP_RETAIN_Y0 = -36.8;   // starts above the USB-C receptacle
 ESP_RETAIN_Y1 = -23.6;   // clears the antenna at the new Y1 = -21.48 top edge
-PWR_RETAIN_HX = 9.8;     // presses across the actual 21.6 mm-wide board
+PWR_RETAIN_HX = 9.8;     // outer edge of the two side pressure legs
+PWR_RETAIN_INNER_X = 5.5; // clears the ~8.94 mm-wide USB-C shell by >1 mm
 PWR_RETAIN_Y0 = 32.6;
-PWR_RETAIN_Y1 = 42.8;    // stops below the USB-C receptacle
+PWR_RETAIN_Y1 = 40.2;    // stops short of the locating posts at y = 41.4
+// USB-C receptacle body on the breakout: projects inward from the top edge
+// and stands about 3.3 mm above the PCB. Keep the central platen open here.
+PWR_USB_LEN = 7.4;
+PWR_USB_W = 8.94;
+PWR_USB_Z1 = 12.9;
 
 /* [Rear-cover alignment] */
 // Four tapered guide ribs on the hidden inner face of the cover. They slip
@@ -342,9 +357,14 @@ module esp_carrier() {
   // Guide rails, 0.25 mm clearance to the actual 18 mm PCB
   for (sx = [-1, 1])
     xbox(sx, ESP_RAIL_IN, ESP_RAIL_OUT, ESP_RAIL_Y0, ESP_RAIL_Y1, 7.4, 10.8);
-  // Stops at the bottom (USB insertion force), full height from the floor
+  // Stops at the bottom edge (retain the board when unplugged), full height
   for (sx = [-1, 1])
     xbox(sx, ESP_STOP_X0, ESP_STOP_X1, ESP_STOP_Y0, ESP_STOP_Y1, 2.0, ESP_STOP_Z1);
+  // Rear stops behind the top edge take the inward USB insertion force
+  for (sx = [-1, 1])
+    xbox(sx, ESP_BACK_STOP_X0, ESP_BACK_STOP_X1,
+         ESP_BACK_STOP_Y0, ESP_BACK_STOP_Y1,
+         ESP_BACK_STOP_Z0, ESP_BACK_STOP_Z1);
 }
 
 module pwr_carrier() {
@@ -468,6 +488,16 @@ module retainer_platen(hx, y0, y1) {
       rrect(2 * hx, y1 - y0, 2.0);
 }
 
+// Two side pressure legs on the PWR retainer. They leave the center open for
+// the USB-C receptacle, which projects most of the way across the small
+// breakout board and is taller than the foam gap in front of the platen.
+module pwr_side_retainers() {
+  for (sx = [-1, 1])
+    translate([sx * (PWR_RETAIN_INNER_X + PWR_RETAIN_HX) / 2, 0, 0])
+      retainer_platen((PWR_RETAIN_HX - PWR_RETAIN_INNER_X) / 2,
+                      PWR_RETAIN_Y0, PWR_RETAIN_Y1);
+}
+
 module alignment_ribs() {
   // Tapered lead-in at the front tip, full section at the cover plate.
   // Top and bottom ribs (guide faces towards +/-Y).
@@ -528,8 +558,7 @@ module back_cover_asm() {
       for (p = CLAMP_POSTS) clamp_post(p[0], p[1]);
       // Foam-lined retainers that close the ESP32 and PWR-board channels
       retainer_platen(ESP_RETAIN_HX, ESP_RETAIN_Y0, ESP_RETAIN_Y1);
-      if (power_port)
-        retainer_platen(PWR_RETAIN_HX, PWR_RETAIN_Y0, PWR_RETAIN_Y1);
+      if (power_port) pwr_side_retainers();
       // Four guide ribs that centre the cover in the front-shell cavity
       alignment_ribs();
       battery_tray();
@@ -676,9 +705,11 @@ module pwr_visual() {
   // Red 6-pin breakout: 21.6 × 12.8 mm; connector at top, pads at bottom.
   color([0.62, 0.05, 0.04])
     box_xyz(-PWR_BOARD_HX, PWR_BOARD_HX, PWR_BOARD_Y0, PWR_BOARD_Y1, 8.0, 9.6);
-  // USB-C receptacle (extends beyond the board edge at the top)
+  // USB-C receptacle: overhangs the top edge and projects ~7.4 mm inward
   color([0.75, 0.77, 0.8])
-    box_xyz(-4.45, 4.45, PWR_BOARD_Y1 - 0.4, PWR_BOARD_Y1 + 1.35, 9.6, 12.9);
+    box_xyz(-PWR_USB_W / 2, PWR_USB_W / 2,
+            PWR_BOARD_Y1 - PWR_USB_LEN, PWR_BOARD_Y1 + 1.35,
+            9.6, PWR_USB_Z1);
   color([0.02, 0.02, 0.02])
     box_xyz(-3.8, 3.8, PWR_BOARD_Y1 + 1.3, PWR_BOARD_Y1 + 1.4, 10.05, 12.45);
   // Two mounting holes (visual rings; the carrier posts engage them)

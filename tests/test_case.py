@@ -207,6 +207,25 @@ class TestFrontShell(CaseTest):
         self.assertInside(FRONT, (0, -44.5, 5.0), False, "centre between stops free")
         self.assertInside(FRONT, (7.5, -45.0, 9.2), False, "stop stays below USB-C slot")
 
+    def test_esp_board_is_captured_axially_at_its_back_edge(self):
+        # Plugging into the bottom USB-C port pushes the board inward (+Y).
+        # The old carrier only had stops on the USB-port side, so the board
+        # could slide rearward. Rear stops now sit just beyond its top edge.
+        for p in ((7.5, -20.8, 5.0), (-7.5, -20.8, 5.0),
+                  (7.5, -20.8, 9.0), (-7.5, -20.8, 9.0),
+                  (7.5, -20.8, 10.4), (-7.5, -20.8, 10.4)):
+            self.assertInside(FRONT, p, True, f"ESP rear stop {p}")
+        # 0.25 mm clearance between the board's top edge and the stops.
+        for p in ((7.5, -21.35, 8.8), (-7.5, -21.35, 8.8),
+                  (7.5, -21.60, 8.8), (-7.5, -21.60, 8.8)):
+            self.assertInside(FRONT, p, False, f"ESP rear stop clearance {p}")
+        # Centre stays open above the carrier plinth for display leads.
+        for p in ((0, -20.8, 8.5), (0, -20.8, 9.0), (0, -20.8, 10.4)):
+            self.assertInside(FRONT, p, False, f"ESP rear centre wire clearance {p}")
+        # Rear stops stay clear of the display tab/wire bay and antenna bay.
+        for p in ((0, -16.0, 5.0), (5.0, -15.0, 8.0), (0, -23.0, 10.0)):
+            self.assertInside(FRONT, p, False, f"space behind ESP top edge {p}")
+
     def test_space_behind_display_tab_stays_free_for_header_and_wires(self):
         # Display tab: x −11.5 … 11.5, y −18.5 … −11; header and wires sit behind it.
         for p in ((0, -16, 5), (0, -17, 6), (5, -15, 8), (8, -16, 10.5), (-6, -13, 11.5)):
@@ -338,15 +357,26 @@ class TestBackCover(CaseTest):
             self.in_back(p, False, f"foam space in front of ESP32 retainer {p}")
         for p in ((0, -40.0, 12.0), (0, -23.0, 12.0)):
             self.in_back(p, False, f"ESP32 retainer clear of USB-C/antenna {p}")
-        # PWR retainer widened for the 21.6 mm board: x ±9.8, y 32.6 … 42.8
-        for p in ((0, 37.0, 15.0), (4.5, 35.0, 12.0), (-4.5, 40.5, 12.0),
-                  (9.0, 37.0, 12.0), (-9.0, 37.0, 12.0)):
-            self.in_back(p, True, f"PWR retainer body {p}")
+        # PWR retainer: two side platens x ±(5.5 … 9.8), y 32.6 … 40.2.
+        # The USB-C receptacle is ~8.94 mm wide and projects ~7.4 mm inward
+        # from the top edge, standing ~3.3 mm above the PCB; the center of the
+        # platen must stay open for it, and the side legs stop short of the
+        # locating posts at y = 41.4.
+        for p in ((7.6, 35.0, 15.0), (-7.6, 35.0, 15.0),
+                  (7.6, 39.8, 12.0), (-7.6, 39.8, 12.0)):
+            self.in_back(p, True, f"PWR side retainer body {p}")
+        for p in ((0, 37.0, 15.0), (4.5, 35.0, 12.0), (0, 40.0, 12.0),
+                  (0, 42.5, 12.0), (5.0, 36.0, 12.0), (-5.0, 36.0, 12.0)):
+            self.in_back(p, False, f"PWR retainer clear of USB-C center {p}")
+        for p in ((7.6, 41.4, 12.0), (-7.6, 41.4, 12.0),
+                  (7.6, 40.6, 12.0), (-7.6, 40.6, 12.0)):
+            self.in_back(p, False, f"PWR retainer clear of locating posts/top {p}")
         for p in ((10.3, 37.0, 12.0), (-10.3, 37.0, 12.0)):
             self.in_back(p, False, f"PWR retainer outside 21.6 mm platen width {p}")
-        for p in ((0, 37.0, 11.0), (0, 37.0, 11.3)):
+        for p in ((7.6, 35.0, 11.0), (-7.6, 35.0, 11.0),
+                  (7.6, 35.0, 11.3), (-7.6, 35.0, 11.3)):
             self.in_back(p, False, f"foam space in front of PWR retainer {p}")
-        for p in ((0, 44.0, 12.0), (0, 31.8, 12.0)):
+        for p in ((7.6, 44.0, 12.0), (7.6, 31.8, 12.0)):
             self.in_back(p, False, f"PWR retainer clear of USB-C/bottom edge {p}")
 
     def test_four_countersunk_screw_holes(self):
