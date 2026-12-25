@@ -27,6 +27,8 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 | `scad/signet_one.scad` | Parametric OpenSCAD model (source of truth) |
 | `stl/front_shell.stl` | Front shell, print-ready orientation (front face z = 0 on the bed) |
 | `stl/back_cover.stl` | Rear cover with battery tray, 3 display clamp posts, 4 alignment ribs, board retainers, vents, print-ready orientation (outside face on the bed) |
+| `stl/signet_one_Dev_optimized.3mf` | PrusaSlicer project for both parts (Prusa MINI Input Shaper, 0.4 mm nozzle, PETG) with the support-free optimized profile; same geometry and orientation as `signet_one_Dev.3mf` |
+| `docs/prusa-slicer-profile.md` | Original vs optimized PrusaSlicer profile settings, rationale and verification |
 | `scripts/build.sh` | Exports the two STL files from the SCAD model |
 | `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes |
 | `scripts/render.sh` | Generates the preview images in `images/` |
@@ -71,15 +73,24 @@ remain as spares.
 ## Printing
 
 The two STL files are already oriented correctly and need **no supports**.
+A ready-to-slice PrusaSlicer project is provided as
+`stl/signet_one_Dev_optimized.3mf`. It targets a Prusa MINI with Input Shaper
+and a 0.4 mm nozzle using `Prusament PETG @MINIIS` (250 °C nozzle / 85 °C bed):
+0.2 mm layers, 4 perimeters, 20 % gyroid infill, 5 top / 4 bottom solid
+layers, aligned seams, Arachne walls, no brim/skirt, supports **off**, wipe
+tower **off**, ironing **off** and no multi-material priming. Open it with
+**File → Open Project** in PrusaSlicer so the embedded profile and part
+placement stay together; see `docs/prusa-slicer-profile.md` for the full
+before/after settings, rationale and verification.
 
 | Part | File | Orientation | Notes |
 |---|---|---|---|
 | Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The PWR rails sit entirely on their widened carrier plate and end inside the board's Y span, avoiding lateral unsupported overhangs. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
 | Rear cover | `stl/back_cover.stl` | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
 
-Starting points: 0.4 mm nozzle, 0.2 mm layers, 3 walls, 15–20 % infill, 4–5
-top/bottom layers, PLA or PETG. Do not run ironing passes across the vent slots
-or the insert holes.
+For other printers, slicers or materials, starting points: 0.4 mm nozzle,
+0.2 mm layers, 3–4 walls, 15–20 % infill, 4–5 top/bottom layers, PLA or PETG.
+Do not run ironing passes across the vent slots or the insert holes.
 
 ### Dimensions and tolerances
 
@@ -144,7 +155,7 @@ or the insert holes.
 
 ## Assembly
 
-1. **Prepare the printed parts:** remove support residue and strings; dry-fit
+1. **Prepare the printed parts:** clean up strings or stray plastic; dry-fit
    screws, heat-set inserts and the display/board.
 2. **Fit the heat-set inserts:** these are **CNC Kitchen M3 standard** inserts
    (5.7 mm long, 4.6 mm knurl OD). Melt the four inserts into the ø 4.2 mm ×
