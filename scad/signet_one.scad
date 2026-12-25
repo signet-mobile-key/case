@@ -93,23 +93,24 @@ TRAY_R_OUT = TRAY_R_IN + TRAY_WALL;
 TRAY_NOTCH_R = 4.5;
 
 /* [ESP32-S3 SuperMini] */
-// Board body from the product image: 24 mm along the pin rows × 12 mm wide,
-// 9 castellated pads per long edge, USB-C on the short (bottom) edge.
-ESP_W = 12.0;
-ESP_H = 24.0;
+// AYWHP/XD048 ESP32-S3 Super Mini board body: 22.52 mm along the pin rows
+// × 18 mm wide (measured from the real board; the earlier 24 × 12 mm estimate
+// was wrong), 9 castellated pads per long edge, USB-C on the short bottom edge.
+ESP_W = 18.0;
+ESP_H = 22.52;
 ESP_BOARD_Y0 = -44.0;
-ESP_BOARD_Y1 = ESP_BOARD_Y0 + ESP_H; // -20.0
+ESP_BOARD_Y1 = ESP_BOARD_Y0 + ESP_H; // -21.48
 ESP_BOARD_Z0 = 8.0;
 ESP_BOARD_Z1 = 9.6;
-ESP_PLINTH_HX = 6.9;
+ESP_PLINTH_HX = 9.9;
 ESP_PLINTH_Y0 = -44.4;
 ESP_PLINTH_Y1 = -19.5;   // ends before the display tab (starts at y = -18.5)
-ESP_RAIL_IN = 6.25;      // 0.25 mm clearance to the PCB
-ESP_RAIL_OUT = 7.65;
+ESP_RAIL_IN = 9.25;      // 0.25 mm clearance to the 18 mm PCB
+ESP_RAIL_OUT = 10.65;
 ESP_RAIL_Y0 = -43.0;
 ESP_RAIL_Y1 = -21.0;
-ESP_STOP_X0 = 3.0;
-ESP_STOP_X1 = 5.4;
+ESP_STOP_X0 = 6.6;       // outside the centred USB-C opening, under the wide corners
+ESP_STOP_X1 = 8.6;
 ESP_STOP_Y0 = -45.6;
 ESP_STOP_Y1 = -44.25;    // 0.25 mm clearance to the board's lower edge
 ESP_STOP_Z1 = 8.3;       // stays below the bottom USB-C opening (z >= 8.5)
@@ -147,9 +148,9 @@ USB_PWR_R = 1.6;
 // on each face presses the PCB onto its carrier and absorbs component height.
 RETAIN_FACE_Z = 11.4;    // clears the tallest ESP components except USB-C
 RETAIN_FOAM_T = 2.0;     // takes up the 1.8 mm gap to the PCB at z = 9.6
-ESP_RETAIN_HX = 5.2;
+ESP_RETAIN_HX = 8.2;     // presses across the actual 18 mm-wide board
 ESP_RETAIN_Y0 = -36.8;   // starts above the USB-C receptacle
-ESP_RETAIN_Y1 = -22.2;   // stops below the antenna end
+ESP_RETAIN_Y1 = -23.6;   // clears the antenna at the new Y1 = -21.48 top edge
 PWR_RETAIN_HX = 6.0;
 PWR_RETAIN_Y0 = 32.6;
 PWR_RETAIN_Y1 = 42.8;    // stops below the USB-C receptacle
@@ -278,7 +279,7 @@ module display_ring() {
 module esp_carrier() {
   // Carrier plate (embedded in the front wall), ends before the display tab
   sym_box(ESP_PLINTH_HX, ESP_PLINTH_Y0, ESP_PLINTH_Y1, 2.0, ESP_BOARD_Z0);
-  // Guide rails, 0.25 mm clearance to the 18 mm PCB
+  // Guide rails, 0.25 mm clearance to the actual 18 mm PCB
   for (sx = [-1, 1])
     xbox(sx, ESP_RAIL_IN, ESP_RAIL_OUT, ESP_RAIL_Y0, ESP_RAIL_Y1, 7.4, 10.8);
   // Stops at the bottom (USB insertion force), full height from the floor
@@ -564,15 +565,15 @@ module esp_visual() {
   // Ceramic antenna near the top edge
   color([0.78, 0.12, 0.12])
     box_xyz(-2.5, 2.5, ESP_BOARD_Y1 - 1.9, ESP_BOARD_Y1 - 0.4, ESP_BOARD_Z1, ESP_BOARD_Z1 + 0.5);
-  // 2 × 9 castellated pads along the long edges
+  // 2 × 9 castellated pads along the long edges of the 18 mm-wide board
   color([0.85, 0.68, 0.22])
     for (sx = [-1, 1], i = [0:8])
-      box_xyz(sx * 5.45 - 0.65, sx * 5.45 + 0.65,
-              ESP_BOARD_Y0 + 1.92 + i * 2.54, ESP_BOARD_Y0 + 1.92 + i * 2.54 + 1.3,
+      box_xyz(sx * (ESP_W / 2 - 0.55) - 0.65, sx * (ESP_W / 2 - 0.55) + 0.65,
+              ESP_BOARD_Y0 + 0.45 + i * 2.54, ESP_BOARD_Y0 + 0.45 + i * 2.54 + 1.3,
               ESP_BOARD_Z1, ESP_BOARD_Z1 + 0.08);
   // BOOT/RESET buttons (visual only)
   color([0.08, 0.08, 0.08])
-    for (bx = [-3.5, 3.5])
+    for (bx = [-5.0, 5.0])
       translate([bx, ESP_BOARD_Y0 + 8.0, ESP_BOARD_Z1]) cylinder(h = 1.6, r = 1.3);
 }
 

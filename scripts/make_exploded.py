@@ -94,7 +94,7 @@ LEGEND = {
     ),
     3: (
         "ESP32-S3 SuperMini",
-        "24 × 12 mm board (25 mm with USB-C). Slides into the guide rails and seats "
+        "22.52 × 18 mm board (18 mm wide, plus USB-C at the bottom). Slides into the guide rails and seats "
         "against the stops. Bottom USB-C port; BAT pads are on this side.",
     ),
     4: (

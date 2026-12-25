@@ -55,7 +55,7 @@ photographs. The placeholder electronics show approximate shapes and colours.
 | Qty | Part | Use / note |
 |---|---|---|
 | 1 (2-pack) | GERUI GC9A01 1.28″ round, 7-pin SPI, 2-pack · [ASIN B0DB5MR27T](https://www.amazon.de/dp/B0DB5MR27T) | One display is used; the second is a spare. PCB ø 38 mm, lower tab 23 mm wide. |
-| 1 (2-pack) | AYWHP/XD048 ESP32-S3 SuperMini, 2-pack · [ASIN B0FKH3RLXV](https://www.amazon.de/dp/B0FKH3RLXV) | One board is used; the second is a spare. Board body approx. 24 × 12 mm (25 mm including USB-C), 9 pads per long edge, USB-C at the bottom, BAT pads on the component side near USB-C, loose pin headers. |
+| 1 (2-pack) | AYWHP/XD048 ESP32-S3 SuperMini, 2-pack · [ASIN B0FKH3RLXV](https://www.amazon.de/dp/B0FKH3RLXV) | One board is used; the second is a spare. Board body approx. 22.52 × 18 mm (18 mm wide; USB-C adds ~1.3 mm at the bottom edge), 9 pads per long edge, USB-C at the bottom, BAT pads on the component side near USB-C, loose pin headers. |
 | 1 | Hosifiy 803040 LiPo 3.7 V 1000 mAh, JST 1.25 2-pin · [ASIN B0G5NM9YJ4](https://www.amazon.de/dp/B0G5NM9YJ4) | 8 × 30 × 40 mm, red = +, black = −. |
 | 1 (optional) | JYCONNECTS USB-C breakout, 6 pads · [ASIN B0H49CC9PY](https://www.amazon.de/dp/B0H49CC9PY) | Optional 5 V input at the top. 12 × 15 mm, pads VBUS/GND/CC1/CC2/D+/D−, 2.54 mm pitch, 5.1 kΩ on CC1/CC2. Listing quantity is inconsistent (10 or 5 pcs) – irrelevant for this project. |
 | 1 | Schottky diode **D1**, e.g. 1N5819, SS14 or SS34 (≥ 1 A, ≥ 40 V) | **Required** if the top and bottom USB-C ports can be powered from 5 V at the same time. Otherwise connect only one source at a time. |
@@ -94,9 +94,10 @@ or the insert holes.
   (±18, 23.5) preload it by 0.15 mm, so it cannot slide out when the cover is
   off or shaken. Each post narrows from ø 7.2 mm at its base (merged into the
   display ring) to ø 3.6 mm at the contact tip.
-- ESP32 board channel 12.5 mm between the rails (0.25 mm clearance to the 12 mm
-  wide PCB), 24 mm long. The optional PWR board channel is 15.5 mm wide. Both
-  channels are closed at the rear by foam-lined platens on the rear cover.
+- ESP32 board channel 18.5 mm between the rails (0.25 mm clearance to the
+  actual 18 mm-wide, 22.52 mm-long PCB). The optional PWR board channel is
+  15.5 mm wide. Both channels are closed at the rear by foam-lined platens on
+  the rear cover; the ESP32 platen is 16.4 mm wide to press the wider board.
 - Display ring inside ø 38.3 mm (PCB ø 38 mm), glass pocket ø 35.9 mm.
 - Rear-cover alignment: four tapered ribs on the hidden inner face slip inside
   the front-shell cavity at the top, bottom, left and right wall midpoints.
@@ -104,9 +105,10 @@ or the insert holes.
   radial clearance to the cavity wall. They centre the cover before the four
   M3 screws are tightened; no receiver holes are needed in the front shell.
 - Caution: display glass thickness, the exact position of the USB-C socket and
-  the board dimensions are derived from listings/images (the ESP32 product
-  image shows a 24 × 12 mm body, 25 mm including the USB-C overhang). If
-  anything differs, print a test piece or adjust the model first.
+  the board dimensions are derived from listings/images and the real board
+  (22.52 × 18 mm body, verified against the photo/listing; the earlier 24 ×
+  12 mm assumption was wrong). If anything differs, print a test piece or
+  adjust the model first.
 
 ## Assembly
 
@@ -383,8 +385,9 @@ the Signet One rebrand):
   been tested physically.
 - No electrical testing, no charging test, no measurement of current draw,
   and no thermal measurement. The vents are passive; there is no fan.
-- The board dimensions (24 × 12 mm body from the product photo), BAT pad
-  location and USB-C position must be checked against the actual board.
+- The board dimensions (22.52 × 18 mm body, corrected from the real board and
+  listing), BAT pad location and USB-C position must still be checked against
+  the physical board before a final print.
 - The pinout is a suggestion and must match the specific board.
 - Tolerance assumptions (0.2–0.25 mm clearance at PCB/rails, 0.25 mm at the
   rear cover gap, 0.15 mm battery preload) are typical FDM values, not a

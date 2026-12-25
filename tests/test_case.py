@@ -132,20 +132,31 @@ class TestFrontShell(CaseTest):
         self.assertInside(FRONT, (0, -47.0, 14.8), True, "bottom wall above USB-C")
         self.assertInside(FRONT, (7.0, -47.0, 11.25), True, "bottom wall beside USB-C")
         self.assertInside(FRONT, (0, -35, 8.8), False, "ESP32 board channel")
-        self.assertInside(FRONT, (6.1, -35, 8.8), False, "air between board and rail")
-        self.assertInside(FRONT, (6.95, -35, 9.0), True, "ESP32 guide rail right")
-        self.assertInside(FRONT, (-6.95, -35, 9.0), True, "ESP32 guide rail left")
+        self.assertInside(FRONT, (8.85, -35, 8.8), False, "air between board and rail")
+        self.assertInside(FRONT, (9.95, -35, 9.0), True, "ESP32 guide rail right")
+        self.assertInside(FRONT, (-9.95, -35, 9.0), True, "ESP32 guide rail left")
+
+    def test_actual_18mm_wide_board_envelope_fits_board_channel(self):
+        # The AYWHP/XD048 ESP32-S3 Super Mini is 22.52 x 18 mm, not 24 x 12 mm.
+        # Every point across and along the 18 x 22.52 mm PCB envelope (z 8.0..9.6)
+        # must be free, including at the old 12 mm rail positions.
+        for x in (-8.9, -7.5, -6.5, -6.0, 0.0, 6.0, 6.5, 7.5, 8.9):
+            for y in (-43.8, -35.0, -21.7):
+                self.assertInside(FRONT, (x, y, 8.8), False, f"18 mm board envelope ({x},{y})")
+        for x in (-8.5, -7.5, 7.5, 8.5):
+            self.assertInside(FRONT, (x, -45.0, 5.0), True, f"corner stop under wide board x={x}")
 
     def test_esp_plinth_and_bottom_stops(self):
         self.assertInside(FRONT, (0, -35, 5.0), True, "ESP32 carrier")
-        self.assertInside(FRONT, (6.0, -35, 5.0), True, "ESP32 carrier wide enough")
+        self.assertInside(FRONT, (9.0, -35, 5.0), True, "ESP32 carrier wide enough for 18 mm board")
         self.assertInside(FRONT, (0, -35, 8.6), False, "above ESP32 carrier")
         self.assertInside(FRONT, (0, -19.0, 6.5), False, "carrier ends below display tab")
-        # Stops sit under the board corners and below the bottom USB-C slot
-        self.assertInside(FRONT, (4.0, -45.0, 5.0), True, "ESP32 stop right")
-        self.assertInside(FRONT, (-4.0, -44.5, 7.5), True, "ESP32 stop left")
+        # Stops sit under the wide board's outer corners, outside the centred
+        # USB-C opening, and below the bottom USB-C slot in Z.
+        self.assertInside(FRONT, (7.5, -45.0, 5.0), True, "ESP32 stop right")
+        self.assertInside(FRONT, (-7.5, -44.5, 7.5), True, "ESP32 stop left")
         self.assertInside(FRONT, (0, -44.5, 5.0), False, "centre between stops free")
-        self.assertInside(FRONT, (4.0, -45.0, 9.2), False, "stop stays below USB-C slot")
+        self.assertInside(FRONT, (7.5, -45.0, 9.2), False, "stop stays below USB-C slot")
 
     def test_space_behind_display_tab_stays_free_for_header_and_wires(self):
         # Display tab: x −11.5 … 11.5, y −18.5 … −11; header and wires sit behind it.
@@ -252,12 +263,16 @@ class TestBackCover(CaseTest):
         self.in_back((0, 27.2, 14.0), False, "thumb notch reaches the front")
 
     def test_board_retainer_platens_clear_connectors_and_antennas(self):
-        # ESP32 retainer: x ±5.2, y -36.8 … -22.2, face at z = 11.4
-        for p in ((0, -30.0, 15.0), (4.5, -27.0, 12.0), (-4.5, -33.0, 12.0)):
+        # ESP32 retainer: x ±8.2, y -36.8 … -23.6, face at z = 11.4. It spans
+        # most of the actual 18 mm-wide board but stays clear of the USB-C
+        # receptacle and the antenna at the new top edge.
+        for p in ((0, -30.0, 15.0), (7.8, -30.0, 12.0), (-7.8, -33.0, 12.0),
+                  (0, -24.0, 12.0)):
             self.in_back(p, True, f"ESP32 retainer body {p}")
+        self.in_back((-8.5, -30.0, 12.0), False, "ESP32 retainer outside 18 mm platen width")
         for p in ((0, -30.0, 11.0), (0, -30.0, 11.3)):
             self.in_back(p, False, f"foam space in front of ESP32 retainer {p}")
-        for p in ((0, -40.0, 12.0), (0, -21.0, 12.0)):
+        for p in ((0, -40.0, 12.0), (0, -23.0, 12.0)):
             self.in_back(p, False, f"ESP32 retainer clear of USB-C/antenna {p}")
         # PWR retainer: x ±6.0, y 32.6 … 42.8, face at z = 11.4
         for p in ((0, 37.0, 15.0), (4.5, 35.0, 12.0), (-4.5, 40.5, 12.0)):
