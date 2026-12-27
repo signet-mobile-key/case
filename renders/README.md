@@ -21,9 +21,15 @@ Output locations:
 | --- | --- | --- |
 | `renders/drafts/` | Draft previews (800 px, 48 spp), untracked. | ignored |
 | `renders/final/` | Full-resolution source stills (1600 px, 256 spp), untracked. | ignored |
-| `renders/web/` | Web-ready 1200 px long-edge stills: `*.webp` + optimized `*.png`. | committed |
-| `renders/web/loops/` | Web-ready 6 s motion loops: `turntable`/`exploded` `.webm` (VP9), `.mp4` (H.264), plus `*_poster.webp` + `*_poster.png` (800×800). | committed |
+| `renders/web/` | Web-ready 1200 px long-edge stills: `*.webp` + optimized `*.png`; published in the `renders-web.tar.gz` case release bundle. | ignored |
+| `renders/web/loops/` | Web-ready 6 s motion loops: `turntable`/`exploded` `.webm` (VP9), `.mp4` (H.264), plus `*_poster.webp` + `*_poster.png` (800×800). | ignored |
 | `renders/out/` | Legacy default for final (still ignored); current default is `renders/final/`. | ignored |
+
+Web outputs are reproducible build artifacts, not tracked source. The case
+release workflow generates `renders/web/web-manifest.json` with sizes and
+SHA-256 hashes (`scripts/make_web_manifest.py`); local runs can add their full
+photoreal set and loops to `renders/web/` before running the same manifest
+script or attaching them to a release.
 
 ## Quick start
 
@@ -346,9 +352,11 @@ bash renders/render.sh draft 60 renders/drafts --anim exploded --remote --encode
 bash renders/render.sh final all renders/final --remote --device cpu
 ```
 
-The current `renders/final/` and `renders/web/` outputs (stills and loops) were
-re-rendered after the z-fighting, turntable-pivot, full-shell framing and FDM
-texture fixes using the local + remote host CUDA split (`--remote --web`).
+The latest local `renders/final/` and `renders/web/` outputs (stills and
+loops) were re-rendered after the z-fighting, turntable-pivot, full-shell
+framing and FDM texture fixes using the local + remote host CUDA split
+(`--remote --web`). Those outputs remain local/generated artifacts and are not
+committed.
 
 ## Re-rendering
 
@@ -363,9 +371,19 @@ bash renders/render.sh final 120 renders/final --anim exploded --remote --encode
 python3 renders/make_web.py --src renders/final --dst renders/web
 ```
 
-Loop frames and videos are scratch; the committed web outputs live in
-`renders/web/loops/` (not overwritten by `make_web.py`, which only writes
-stills into `renders/web/`).
+Loop frames and videos are scratch; generated web loops live in
+`renders/web/loops/` when produced (not overwritten by `make_web.py`, which
+only writes stills into `renders/web/`). Commit neither `final/` nor `web/`.
 
-Then copy the chosen PNGs/WebPs from `renders/web/` into the website repo
-manually (not done by this pipeline).
+For a local full-quality bundle, run the Blender pipeline and then generate
+the manifest:
+
+```bash
+python3 renders/make_web.py --src renders/final --dst renders/web
+python3 scripts/make_web_manifest.py --web-dir renders/web \
+  --out renders/web/web-manifest.json --version local
+```
+
+For the website, publish `renders/web/` as the case release's
+`renders-web.tar.gz` with `web-manifest.json`; the site workflow/owner copies
+or downloads the pinned bundle instead of relying on a sibling checkout.

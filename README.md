@@ -13,7 +13,11 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 > (and an earlier two-display concept under MIRA DUO). Historical records retain
 > those names for provenance.
 
-![Signet One enclosure](images/hero.png)
+> **Generated media is not tracked:** Preview images (`images/`), STL/3MF
+> exports (`stl/`), and web render outputs (`renders/web/`) are reproducible
+> build artifacts and are ignored by Git. Build them locally with the commands
+> below or download them from a case release; see
+> [Artifacts and release workflow](#artifacts-and-release-workflow).
 
 > **Important:** Everything here has been checked automatically on the CAD
 > model and the exported STL files. There has been **no physical print, fit or
@@ -22,35 +26,31 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 
 ## Deliverables
 
-| File | Contents |
-|---|---|
-| `scad/signet_one.scad` | Parametric OpenSCAD model (source of truth) |
-| `stl/front_shell.stl` | Front shell, print-ready orientation (front face z = 0 on the bed) |
-| `stl/back_cover.stl` | Rear cover with battery tray, 3 display clamp posts, 4 alignment ribs, board retainers, vents, print-ready orientation (outside face on the bed) |
-| `stl/signet_one_Dev_optimized.3mf` | PrusaSlicer project for both parts (Prusa MINI Input Shaper, 0.4 mm nozzle, PETG) with the support-free optimized profile; same geometry and orientation as `signet_one_Dev.3mf` |
-| `docs/prusa-slicer-profile.md` | Original vs optimized PrusaSlicer profile settings, rationale and verification |
-| `scripts/build.sh` | Exports the two STL files from the SCAD model |
-| `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes |
-| `scripts/render.sh` | Generates the preview images in `images/` |
-| `scripts/make_exploded.py` | Renders and composites the labeled exploded assembly diagram |
-| `tests/test_case.py` | 25 functional and geometry tests (rebuild the STL files first) |
-| `Makefile` | `make build`, `make test`, `make check`, `make render`, `make clean` |
-| `docs/design.md` | Design rationale, dimensions, collision checks, power architecture |
-| `docs/plan.md` | Process and acceptance criteria |
+| File | Contents | Tracked? |
+|---|---|---|
+| `scad/signet_one.scad` | Parametric OpenSCAD model (source of truth) | yes |
+| `stl/front_shell.stl` | Front shell, print-ready orientation (front face z = 0 on the bed) | generated, ignored |
+| `stl/back_cover.stl` | Rear cover with battery tray, 3 display clamp posts, 4 alignment ribs, board retainers, vents, print-ready orientation (outside face on the bed) | generated, ignored |
+| `stl/front_shell.3mf`, `stl/back_cover.3mf`, `stl/signet_one.3mf` | Print-bed-laid-out 3MF artifacts generated from the STLs (`signet_one.3mf` contains both parts) | generated, ignored |
+| `docs/prusa-slicer-profile.md` | Original vs optimized PrusaSlicer profile settings, rationale and verification; the optimized local project `stl/signet_one_Dev_optimized.3mf` is a generated/local artifact, not tracked | yes |
+| `scripts/build.sh` | Exports the two STL files from the SCAD model | yes |
+| `scripts/make_3mf.py` | Converts the exported STLs into standalone and combined 3MF artifacts | yes |
+| `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes | yes |
+| `scripts/render.sh` | Generates the preview images in `images/` | yes |
+| `scripts/make_exploded.py` | Renders and composites the labeled exploded assembly diagram | yes |
+| `scripts/make_web_manifest.py` | Writes `web-manifest.json` for the `renders/web` release bundle | yes |
+| `tests/test_case.py` | Functional and geometry tests (rebuild the STL files first) | yes |
+| `renders/` scripts | Blender/photoreal render pipeline and `make_web.py` web render generator | yes |
+| `Makefile` | `make build`, `make 3mf`, `make test`, `make check`, `make render`, `make web`, `make manifest`, `make clean` | yes |
+| `docs/design.md` | Design rationale, dimensions, collision checks, power architecture | yes |
+| `docs/plan.md` | Process and acceptance criteria | yes |
 
-| Preview | |
-|---|---|
-| ![Front](images/front.png) | ![Rear](images/back.png) |
-| Front with the display fitted (preview model) | Rear with lettering, vents and countersunk holes |
-
-![Exploded assembly](images/exploded.png)
-
-*Exploded assembly:* front shell, display module, ESP32-S3 board, optional 5 V
-breakout, optional D1 diode, LiPo cell, heat-set inserts, rear cover and
-countersunk screws, with numbered callouts and a parts legend.
-
-These images are OpenSCAD preview renders and a generated diagram, not
-photographs. The placeholder electronics show approximate shapes and colours.
+`make render` (and `make web`) generates the preview set into `images/` and
+`renders/web/` — front, rear, hero and the labeled exploded assembly diagram —
+as OpenSCAD preview renders/composites, not photographs. The placeholder
+electronics show approximate shapes and colours. The full photoreal Blender
+stills and motion loops are also generated locally by `renders/render.sh`
+(see `renders/README.md`) and are never committed.
 
 ## Bill of materials (BOM)
 
@@ -73,8 +73,11 @@ remain as spares.
 ## Printing
 
 The two STL files are already oriented correctly and need **no supports**.
-A ready-to-slice PrusaSlicer project is provided as
-`stl/signet_one_Dev_optimized.3mf`. It targets a Prusa MINI with Input Shaper
+A combined print-bed-laid-out 3MF (`stl/signet_one.3mf`) is generated locally by
+`make 3mf` or attached to a case release. The optimized PrusaSlicer project
+described in `docs/prusa-slicer-profile.md` is a local generated artifact
+(`stl/signet_one_Dev_optimized.3mf`, ignored by Git; recreate it in
+PrusaSlicer using the documented profile settings). It targets a Prusa MINI with Input Shaper
 and a 0.4 mm nozzle using `Prusament PETG @MINIIS` (250 °C nozzle / 85 °C bed):
 0.2 mm layers, 4 perimeters, 20 % gyroid infill, 5 top / 4 bottom solid
 layers, aligned seams, Arachne walls, no brim/skirt, supports **off**, wipe
@@ -85,8 +88,8 @@ before/after settings, rationale and verification.
 
 | Part | File | Orientation | Notes |
 |---|---|---|---|
-| Front shell | `stl/front_shell.stl` | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The PWR rails sit entirely on their widened carrier plate and end inside the board's Y span, avoiding lateral unsupported overhangs. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
-| Rear cover | `stl/back_cover.stl` | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
+| Front shell | `stl/front_shell.stl` (or `front_shell.3mf`) | Front face on the bed (z = 0), internal features grow upwards | Ring, carriers and stops are short overhangs; prints well with 0.2 mm layers. The PWR rails sit entirely on their widened carrier plate and end inside the board's Y span, avoiding lateral unsupported overhangs. The four insert bosses are fused into solid corner webs that grow with the outer corners/walls, eliminating isolated towers and head-travel jumps. The two battery hold posts are tapered cones whose wide bases merge into the display ring. |
+| Rear cover | `stl/back_cover.stl` (or `back_cover.3mf`) | Outside face on the bed | Full-depth battery tray, tapered display clamp posts, board retainer platens, alignment ribs and countersinks grow upwards; vents are small bridges. Each clamp post is one continuous cone, broad at the plate and fused into the tray wall near its base. |
 
 For other printers, slicers or materials, starting points: 0.4 mm nozzle,
 0.2 mm layers, 3–4 walls, 15–20 % infill, 4–5 top/bottom layers, PLA or PETG.
@@ -378,10 +381,13 @@ the project root.
 
 ```bash
 make build                 # builds stl/front_shell.stl and stl/back_cover.stl
-make test                  # rebuilds and runs the 25 tests
+make 3mf                   # builds stl/front_shell.3mf, back_cover.3mf, signet_one.3mf
+make test                  # rebuilds and runs the geometry/functional tests
 make check                 # checks both STL files for manifold errors, bbox, volume
 make render                # generates the four PNGs in images/
-make clean                 # removes generated STL files (not images or sources)
+make web                   # converts images/ into renders/web/ (WebP + PNG)
+make manifest              # writes renders/web/web-manifest.json
+make clean                 # removes generated STL/3MF files (not images or sources)
 ```
 
 Individual parts directly with OpenSCAD:
@@ -411,6 +417,68 @@ changes.
 After geometry changes, run `make test` and `python3 scripts/check.py --all`.
 The target values (bounding boxes) are in `scripts/check.py`, and the point
 probes are in `tests/test_case.py`.
+
+## Artifacts and release workflow
+
+This repository is **source-only**. Generated STL/3MF models, `images/`
+previews, `renders/final/`, `renders/drafts/`, `renders/web/` outputs and local
+PrusaSlicer projects (including `stl/signet_one_Dev.3mf` and
+`stl/signet_one_Dev_optimized.3mf`) are ignored by Git and must not be
+committed. Rebuild them locally with the commands above, or download a tagged
+release produced by `.github/workflows/release.yml`.
+
+The release workflow runs on `v*` tags (and manually via `workflow_dispatch`).
+It installs OpenSCAD, Xvfb and the Python dependencies from
+`requirements.txt`, then:
+
+1. builds the STL files and runs the geometry tests and `scripts/check.py`;
+2. builds the 3MF artifacts with `scripts/make_3mf.py`;
+3. renders the OpenSCAD preview images and converts them with
+   `renders/make_web.py` into `renders/web/` (WebP + optimized PNG);
+4. writes `renders/web/web-manifest.json` with paths, sizes, SHA-256 hashes and
+   media types for the website;
+5. uploads and (for tags) publishes these release assets:
+   - `front_shell.stl`, `back_cover.stl`, `front_shell.3mf`, `back_cover.3mf`,
+     `signet_one.3mf`;
+   - `renders-web.tar.gz` containing `web/` with its manifest;
+   - `web-manifest.json` at the asset root;
+   - `SHA256SUMS.txt`.
+
+No repository secrets are embedded in the workflow; publishing uses the
+automatic scoped `GITHUB_TOKEN` with `contents: write` only in the release job.
+The full photoreal Blender stills and motion loops (`renders/README.md`) are an
+optional local render set; if you publish them in `renders/web` they are
+covered by the same manifest generator. `.github/dependabot.yml` keeps GitHub
+Actions and the Python/Pillow requirement updated weekly.
+
+### Owner remote actions
+
+The project owner is the only person with GitHub access. After reviewing the
+prepared source-only branch locally:
+
+1. Create the private `signet-mobile-key/case` repository on GitHub.
+2. Add the remote and push only the clean source-only branch as `main` (do
+   **not** push the local `backup/*` refs or old branches; they preserve the
+   pre-cleanup history and generated artifacts locally only):
+
+   ```bash
+   cd /workspace/esp32_case
+   git remote add origin git@github.com:signet-mobile-key/case.git
+   git push -u origin repo-structure/source-only:main
+   ```
+
+3. Tag and push a release to trigger `.github/workflows/release.yml`:
+
+   ```bash
+   git tag -a v0.1.0 -m "Signet One case v0.1.0"
+   git push origin v0.1.0
+   ```
+
+4. In the website repository, keep the `SIGNET_RELEASE_TOKEN` secret
+   (fine-grained, read-only contents access to the private case/firmware
+   repositories) and pin the case release tag/assets used by the Pages build.
+5. Confirm the release contains the model files, `renders-web.tar.gz`,
+   `web-manifest.json` and `SHA256SUMS.txt`, then trigger the website workflow.
 
 ## Verification (latest run)
 

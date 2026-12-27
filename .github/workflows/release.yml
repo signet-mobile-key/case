@@ -1,0 +1,162 @@
+name: Release case artifacts
+
+"on":
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional tag to publish a GitHub Release for (manual runs)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"
+
+jobs:
+  build:
+    name: Build STL/3MF and web renders
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install OpenSCAD, Xvfb and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends openscad xvfb fonts-dejavu-core
+          python3 -m pip install --no-input -r requirements.txt
+
+      - name: Build STL models
+        run: make build
+
+      - name: Run geometry tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Validate exported STL files
+        run: python3 scripts/check.py --all
+
+      - name: Build 3MF artifacts
+        run: python3 scripts/make_3mf.py
+
+      - name: Render OpenSCAD preview images
+        run: make render
+
+      - name: Build web render bundle
+        run: python3 renders/make_web.py --src images --dst renders/web --long 1200 --formats webp,png
+
+      - name: Generate web manifest
+        env:
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            version="$REF_NAME"
+          else
+            version="dev-${COMMIT::12}"
+          fi
+          python3 scripts/make_web_manifest.py \
+            --web-dir renders/web \
+            --out renders/web/web-manifest.json \
+            --version "$version" \
+            --commit "$COMMIT" \
+            --repository "$REPOSITORY"
+
+      - name: Package release artifacts
+        run: |
+          mkdir -p dist
+          cp stl/front_shell.stl stl/back_cover.stl dist/
+          cp stl/front_shell.3mf stl/back_cover.3mf stl/signet_one.3mf dist/
+          cp renders/web/web-manifest.json dist/web-manifest.json
+          tar -C renders -czf dist/renders-web.tar.gz web
+          (
+            cd dist
+            sha256sum \
+              front_shell.stl back_cover.stl \
+              front_shell.3mf back_cover.3mf signet_one.3mf \
+              renders-web.tar.gz web-manifest.json > SHA256SUMS.txt
+          )
+          ls -lh dist
+
+      - name: Upload model artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: case-models
+          path: |
+            dist/front_shell.stl
+            dist/back_cover.stl
+            dist/front_shell.3mf
+            dist/back_cover.3mf
+            dist/signet_one.3mf
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Upload web render bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: case-renders-web
+          path: |
+            dist/renders-web.tar.gz
+            dist/web-manifest.json
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: build
+    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download model artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: case-models
+          path: release/models
+
+      - name: Download web render bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: case-renders-web
+          path: release/web
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          if [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          else
+            tag="$INPUT_TAG"
+          fi
+          if [ -z "$tag" ]; then
+            echo "ERROR: no tag ref and no release_tag input" >&2
+            exit 1
+          fi
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/models/* release/web/* --clobber
+          else
+            gh release create "$tag" release/models/* release/web/* \
+              --title "Signet One case $tag" \
+              --notes "Automated case release: STL/3MF models, renders-web.tar.gz, and web-manifest.json."
+          fi

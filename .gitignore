@@ -5,3 +5,22 @@ __pycache__/
 # OS metadata
 .DS_Store
 **/.DS_Store
+
+# Generated CAD/build outputs (STL, 3MF, local slicer projects)
+/stl/
+
+# Generated OpenSCAD preview images
+/images/
+
+# Generated web/final render outputs and Blender scratch
+/renders/web/
+/renders/final/
+/renders/drafts/
+/renders/out/
+/renders/loops/
+/renders/frames/
+*.blend1
+
+# Release staging and generated web manifest
+/dist/
+/web-manifest.json

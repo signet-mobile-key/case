@@ -1,5 +1,12 @@
 # PrusaSlicer profile for the Signet One enclosure
 
+> **Repository note:** `stl/signet_one_Dev.3mf` and
+> `stl/signet_one_Dev_optimized.3mf` are generated/local Slicer project
+> artifacts and are no longer tracked. They are ignored by `.gitignore`; the
+> reproducible source is `scad/signet_one.scad` plus the profile settings
+> recorded below. Release workflows publish generated STL/3MF artifacts from
+> the source model.
+
 This document records the embedded PrusaSlicer profile of the original project
 file and the conservative changes made in
 `stl/signet_one_Dev_optimized.3mf` for a **support-free PETG print of both
