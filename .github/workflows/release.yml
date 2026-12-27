@@ -7,28 +7,101 @@ name: Release case artifacts
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Optional tag to publish a GitHub Release for (manual runs)"
+        description: "Existing v* git tag to build and publish (leave empty for build-only artifacts)"
         required: false
         default: ""
+        type: string
+      render_quality:
+        description: "Blender Cycles preset for website renders"
+        required: false
+        default: "draft"
+        type: choice
+        options:
+          - draft
+          - final
+      loop_frames:
+        description: "Animation frames per loop (15 fps; 90 = 6 s)"
+        required: false
+        default: "90"
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ inputs.release_tag || 'auto' }}
   cancel-in-progress: false
 
 env:
   PYTHONUNBUFFERED: "1"
+  BLENDER_VERSION: "4.3.2"
+  RENDER_QUALITY: ${{ github.event_name == 'workflow_dispatch' && inputs.render_quality || 'draft' }}
+  LOOP_FRAMES: ${{ github.event_name == 'workflow_dispatch' && inputs.loop_frames || '90' }}
+  LOOP_RES: "800x800"
+  LOOP_SAMPLES: "64"
 
 jobs:
   build:
-    name: Build STL/3MF and web renders
+    name: Build STL/3MF and Blender website renders
     runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      release_tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      commit: ${{ steps.meta.outputs.commit }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'push' && github.ref || inputs.release_tag || github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Resolve and validate version and release tag
+        id: meta
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          tag=""
+          if [ "$REF_TYPE" = "tag" ]; then
+            tag="$REF_NAME"
+          elif [ -n "$INPUT_TAG" ]; then
+            if ! [[ "$INPUT_TAG" =~ ^v[0-9A-Za-z._+-]+$ ]]; then
+              echo "ERROR: release_tag must match ^v[0-9A-Za-z._+-]+$ (got '$INPUT_TAG')" >&2
+              exit 1
+            fi
+            if ! tag_commit="$(git rev-parse --verify "refs/tags/${INPUT_TAG}^{commit}" 2>/dev/null)"; then
+              echo "ERROR: release_tag '$INPUT_TAG' is not an existing git tag" >&2
+              exit 1
+            fi
+            if [ "$tag_commit" != "$(git rev-parse HEAD)" ]; then
+              echo "ERROR: checked-out commit $(git rev-parse HEAD) does not match tag $INPUT_TAG ($tag_commit)" >&2
+              exit 1
+            fi
+            tag="$INPUT_TAG"
+          fi
+          if [ -n "$tag" ]; then
+            tag_commit="$(git rev-parse --verify "refs/tags/${tag}^{commit}")"
+            if [ "$tag_commit" != "$(git rev-parse HEAD)" ]; then
+              echo "ERROR: checkout $(git rev-parse HEAD) does not match tag $tag ($tag_commit)" >&2
+              exit 1
+            fi
+          fi
+          commit="$(git rev-parse HEAD)"
+          if [ -n "$tag" ]; then
+            version="$tag"
+          else
+            version="build-${commit::12}"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "commit=$commit"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building version=$version tag=${tag:-<none>} commit=$commit"
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -36,17 +109,28 @@ jobs:
           python-version: "3.12"
           cache: "pip"
 
-      - name: Install OpenSCAD, Xvfb and Python dependencies
+      - name: Install OpenSCAD, Blender and rendering dependencies
         run: |
+          set -euo pipefail
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends openscad xvfb fonts-dejavu-core
+          sudo apt-get install --yes --no-install-recommends \
+            openscad curl ca-certificates xz-utils \
+            libgl1 libglu1-mesa libegl1 libsm6 libice6 \
+            libx11-6 libxext6 libxi6 libxinerama1 libxfixes3 libxrender1 \
+            libxcursor1 libxrandr2 libxxf86vm1 libxkbcommon0 \
+            libfontconfig1 libfreetype6
+          curl -fsSL --retry 3 \
+            "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
+            -o /tmp/blender.tar.xz
+          tar -xJf /tmp/blender.tar.xz -C "$HOME"
+          BLENDER="$HOME/blender-${BLENDER_VERSION}-linux-x64/blender"
+          test -x "$BLENDER"
+          echo "BLENDER_BIN=$BLENDER" >> "$GITHUB_ENV"
+          "$BLENDER" --version
           python3 -m pip install --no-input -r requirements.txt
 
-      - name: Build STL models
-        run: make build
-
-      - name: Run geometry tests
-        run: python3 -m unittest discover -s tests -v
+      - name: Build STL models and run tests
+        run: make test
 
       - name: Validate exported STL files
         run: python3 scripts/check.py --all
@@ -54,44 +138,34 @@ jobs:
       - name: Build 3MF artifacts
         run: python3 scripts/make_3mf.py
 
-      - name: Render OpenSCAD preview images
-        run: make render
+      - name: Render website stills and motion loops with Blender
+        run: bash scripts/render_web.sh
 
-      - name: Build web render bundle
-        run: python3 renders/make_web.py --src images --dst renders/web --long 1200 --formats webp,png
-
-      - name: Generate web manifest
+      - name: Package web bundle and matching manifest
         env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          COMMIT: ${{ steps.meta.outputs.commit }}
           REPOSITORY: ${{ github.repository }}
-          COMMIT: ${{ github.sha }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$REF_TYPE" = "tag" ]; then
-            version="$REF_NAME"
-          else
-            version="dev-${COMMIT::12}"
-          fi
-          python3 scripts/make_web_manifest.py \
+          python3 scripts/make_web_bundle.py \
             --web-dir renders/web \
-            --out renders/web/web-manifest.json \
-            --version "$version" \
+            --out-dir dist \
+            --version "$VERSION" \
             --commit "$COMMIT" \
             --repository "$REPOSITORY"
 
-      - name: Package release artifacts
+      - name: Package model artifacts
         run: |
+          set -euo pipefail
           mkdir -p dist
           cp stl/front_shell.stl stl/back_cover.stl dist/
           cp stl/front_shell.3mf stl/back_cover.3mf stl/signet_one.3mf dist/
-          cp renders/web/web-manifest.json dist/web-manifest.json
-          tar -C renders -czf dist/renders-web.tar.gz web
           (
             cd dist
             sha256sum \
               front_shell.stl back_cover.stl \
               front_shell.3mf back_cover.3mf signet_one.3mf \
-              renders-web.tar.gz web-manifest.json > SHA256SUMS.txt
+              signet-one-case-web.tar.gz web-manifest.json > SHA256SUMS.txt
           )
           ls -lh dist
 
@@ -108,55 +182,64 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
-      - name: Upload web render bundle
+      - name: Upload web bundle artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: case-renders-web
+          name: case-web
           path: |
-            dist/renders-web.tar.gz
+            dist/signet-one-case-web.tar.gz
             dist/web-manifest.json
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
     needs: build
-    if: github.ref_type == 'tag' || inputs.release_tag != ''
+    if: needs.build.outputs.release_tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.release_tag }}
+
+      - name: Verify release checkout matches built commit
+        env:
+          EXPECTED_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          if [ "$actual" != "$EXPECTED_COMMIT" ]; then
+            echo "ERROR: release checkout $actual != built commit $EXPECTED_COMMIT" >&2
+            exit 1
+          fi
+
       - name: Download model artifacts
         uses: actions/download-artifact@v4
         with:
           name: case-models
           path: release/models
 
-      - name: Download web render bundle
+      - name: Download web bundle artifacts
         uses: actions/download-artifact@v4
         with:
-          name: case-renders-web
+          name: case-web
           path: release/web
 
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.release_tag }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.release_tag }}
         run: |
-          if [ "$REF_TYPE" = "tag" ]; then
-            tag="$REF_NAME"
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/models/* release/web/* \
+              --repo "$GH_REPO" --clobber
           else
-            tag="$INPUT_TAG"
-          fi
-          if [ -z "$tag" ]; then
-            echo "ERROR: no tag ref and no release_tag input" >&2
-            exit 1
-          fi
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" release/models/* release/web/* --clobber
-          else
-            gh release create "$tag" release/models/* release/web/* \
-              --title "Signet One case $tag" \
-              --notes "Automated case release: STL/3MF models, renders-web.tar.gz, and web-manifest.json."
+            gh release create "$TAG" release/models/* release/web/* \
+              --repo "$GH_REPO" --verify-tag \
+              --title "Signet One case $TAG" \
+              --notes "Automated case release: STL/3MF models, signet-one-case-web.tar.gz, and web-manifest.json."
           fi

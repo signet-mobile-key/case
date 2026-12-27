@@ -38,19 +38,22 @@ enclosure can rest flat on its rear cover or lean against a suitable support.
 | `scripts/check.py` | STL checks: watertightness, connectivity, volume, bounding box, point probes | yes |
 | `scripts/render.sh` | Generates the preview images in `images/` | yes |
 | `scripts/make_exploded.py` | Renders and composites the labeled exploded assembly diagram | yes |
-| `scripts/make_web_manifest.py` | Writes `web-manifest.json` for the `renders/web` release bundle | yes |
+| `scripts/render_web.sh` | Renders the 9 stills and 2 motion loops required by the website with Blender | yes |
+| `scripts/make_web_bundle.py` | Validates the 15 website render paths and writes `signet-one-case-web.tar.gz` + matching `web-manifest.json` | yes |
 | `tests/test_case.py` | Functional and geometry tests (rebuild the STL files first) | yes |
+| `tests/test_web_bundle.py` | Checks the website bundle paths, manifest/archive hashes and deterministic archive output | yes |
 | `renders/` scripts | Blender/photoreal render pipeline and `make_web.py` web render generator | yes |
-| `Makefile` | `make build`, `make 3mf`, `make test`, `make check`, `make render`, `make web`, `make manifest`, `make clean` | yes |
+| `Makefile` | `make build`, `make 3mf`, `make test`, `make check`, `make render`, `make web`, `make bundle`, `make clean` | yes |
 | `docs/design.md` | Design rationale, dimensions, collision checks, power architecture | yes |
 | `docs/plan.md` | Process and acceptance criteria | yes |
 
-`make render` (and `make web`) generates the preview set into `images/` and
-`renders/web/` — front, rear, hero and the labeled exploded assembly diagram —
-as OpenSCAD preview renders/composites, not photographs. The placeholder
-electronics show approximate shapes and colours. The full photoreal Blender
-stills and motion loops are also generated locally by `renders/render.sh`
-(see `renders/README.md`) and are never committed.
+`make render` generates the OpenSCAD preview set into `images/` — front, rear,
+hero and the labeled exploded assembly diagram — as preview renders/composites,
+not photographs. The placeholder electronics show approximate shapes and
+colours. `make web` runs the full photoreal Blender website render pipeline
+(`scripts/render_web.sh`, wrapper around `renders/render.sh`) to produce the
+9 required stills and 2 motion loops in `renders/web/`; see
+`renders/README.md`. None of these generated outputs are committed.
 
 ## Bill of materials (BOM)
 
@@ -375,20 +378,29 @@ finished device.
 ## Modifying and rebuilding the model
 
 Requirements: OpenSCAD 2021.01 or newer, Python 3 with Pillow (for the
-exploded diagram), and `xvfb-run` (Linux) for the preview images. `make test`
-and `make check` need only the Python standard library. Run the scripts from
-the project root.
+exploded diagram and web conversion), `xvfb-run` (Linux) for the OpenSCAD
+preview images, and Blender 4.3+ for the photoreal website renders. `make check`
+and `tests/test_web_bundle.py` need only the Python standard library. Run the
+scripts from the project root.
 
 ```bash
 make build                 # builds stl/front_shell.stl and stl/back_cover.stl
 make 3mf                   # builds stl/front_shell.3mf, back_cover.3mf, signet_one.3mf
-make test                  # rebuilds and runs the geometry/functional tests
+make test                  # rebuilds and runs all unit/geometry tests
 make check                 # checks both STL files for manifold errors, bbox, volume
-make render                # generates the four PNGs in images/
-make web                   # converts images/ into renders/web/ (WebP + PNG)
-make manifest              # writes renders/web/web-manifest.json
+make render                # generates the four OpenSCAD preview PNGs in images/
+make web                   # renders 9 Blender stills + 2 loops into renders/web/
+make bundle                # packages signet-one-case-web.tar.gz + web-manifest.json into dist/
 make clean                 # removes generated STL/3MF files (not images or sources)
 ```
+
+`make web` uses `RENDER_QUALITY` (`draft` by default, or `final`),
+`LOOP_FRAMES` (90 = 6 s at 15 fps), `LOOP_RES` (`800x800`) and `LOOP_SAMPLES`
+(64) environment overrides. It writes the 15 required website paths
+(`esp32_site/scripts/site_artifacts.py` `RENDER_MAP`) plus PNG copies; `make
+bundle` selects exactly those 15 paths, writes the deterministic
+`signet-one-case-web.tar.gz`, and writes a matching `web-manifest.json` with
+sizes and SHA-256 hashes.
 
 Individual parts directly with OpenSCAD:
 
@@ -428,28 +440,35 @@ committed. Rebuild them locally with the commands above, or download a tagged
 release produced by `.github/workflows/release.yml`.
 
 The release workflow runs on `v*` tags (and manually via `workflow_dispatch`).
-It installs OpenSCAD, Xvfb and the Python dependencies from
-`requirements.txt`, then:
+It installs OpenSCAD, downloads headless Blender 4.3.2 and installs the Python
+dependencies from `requirements.txt`, then:
 
-1. builds the STL files and runs the geometry tests and `scripts/check.py`;
+1. builds the STL files, runs all Python/geometry tests (`make test`) and
+   `scripts/check.py --all`;
 2. builds the 3MF artifacts with `scripts/make_3mf.py`;
-3. renders the OpenSCAD preview images and converts them with
-   `renders/make_web.py` into `renders/web/` (WebP + optimized PNG);
-4. writes `renders/web/web-manifest.json` with paths, sizes, SHA-256 hashes and
-   media types for the website;
+3. runs `scripts/render_web.sh` to render the 9 Blender stills and both
+   90-frame motion loops (WebM + MP4 + WebP posters) into `renders/web/`;
+4. runs `scripts/make_web_bundle.py`, which validates the exact 15 paths in
+   `esp32_site/scripts/site_artifacts.py` `RENDER_MAP`, writes the
+   deterministic `signet-one-case-web.tar.gz` with those paths at the archive
+   root, and writes `web-manifest.json` matching the archive's sizes, SHA-256
+   hashes and media types;
 5. uploads and (for tags) publishes these release assets:
    - `front_shell.stl`, `back_cover.stl`, `front_shell.3mf`, `back_cover.3mf`,
      `signet_one.3mf`;
-   - `renders-web.tar.gz` containing `web/` with its manifest;
+   - `signet-one-case-web.tar.gz` (exactly the 15 required website renders);
    - `web-manifest.json` at the asset root;
    - `SHA256SUMS.txt`.
 
-No repository secrets are embedded in the workflow; publishing uses the
-automatic scoped `GITHUB_TOKEN` with `contents: write` only in the release job.
-The full photoreal Blender stills and motion loops (`renders/README.md`) are an
-optional local render set; if you publish them in `renders/web` they are
-covered by the same manifest generator. `.github/dependabot.yml` keeps GitHub
-Actions and the Python/Pillow requirement updated weekly.
+Manual runs with no `release_tag` are build-only (`build-<sha>` manifest
+version). Providing an existing `v*` tag validates that it matches the checked
+out commit and publishes a release whose manifest version is exactly that tag;
+tag pushes use the same tag/commit check. No repository secrets are embedded
+in the workflow; publishing uses the automatic scoped `GITHUB_TOKEN` with
+`contents: write` only in the release job, `GH_REPO`/`--repo` for repository
+context, and an explicit checkout in the release job.
+`.github/dependabot.yml` keeps GitHub Actions and the Python/Pillow requirement
+updated weekly.
 
 ### Owner remote actions
 
@@ -477,7 +496,7 @@ prepared source-only branch locally:
 4. In the website repository, keep the `SIGNET_RELEASE_TOKEN` secret
    (fine-grained, read-only contents access to the private case/firmware
    repositories) and pin the case release tag/assets used by the Pages build.
-5. Confirm the release contains the model files, `renders-web.tar.gz`,
+5. Confirm the release contains the model files, `signet-one-case-web.tar.gz`,
    `web-manifest.json` and `SHA256SUMS.txt`, then trigger the website workflow.
 
 ## Verification (latest run)

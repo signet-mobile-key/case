@@ -10,11 +10,12 @@
 #   anim:NAME:N               animation NAME (turntable|exploded), N frames
 #
 # Options:
-#   --remote                  split work between this machine and the remote host
-#                             render slave (ssh, BatchMode). Local renders the
-#                             majority; remote gets a small minority in small
-#                             batches. Falls back to local-only if remote is
-#                             unreachable or fails.
+#   --remote                  opt-in split between this machine and a remote
+#                             render slave (ssh, BatchMode). Local rendering is
+#                             the default; --remote requires RENDER_REMOTE_HOST
+#                             (and optionally RENDER_SSH_KEY) to be set. Falls
+#                             back to local-only if remote is unreachable or
+#                             fails.
 #   --remote-share F          fraction of work sent to remote, 0..1 (default:
 #                             auto — 0.60 when remote resolves to CUDA, 0.20
 #                             when remote falls back to CPU)
@@ -28,7 +29,7 @@
 #   --threads N               override Cycles CPU threads (both machines)
 #   --device cpu|cuda         Cycles device for local and remote rendering
 #                             (default: local cpu; remote auto = CUDA when the
-#                             remote host has the official Blender + CUDA GPU,
+#                             configured remote host has a CUDA-capable Blender,
 #                             otherwise cpu). Local cuda fails clearly if no
 #                             CUDA device is available.
 #   --blender PATH            local Blender binary (implies BLENDER_BIN/BLENDER)
@@ -43,7 +44,8 @@
 # OUTDIR default: renders/drafts (draft) or renders/final (final).
 #
 # Environment overrides:
-#   BLENDER_BIN (or BLENDER), RENDER_REMOTE_HOST, RENDER_SSH_KEY,
+#   BLENDER_BIN (or BLENDER), RENDER_REMOTE_HOST (unset by default; opt-in),
+#   RENDER_SSH_KEY (optional; default uses ssh-agent/config),
 #   RENDER_REMOTE_BLENDER (default: auto -> /opt/blender-4.3.2/blender then
 #   /usr/bin/blender on the remote host), LOCAL_DEVICE (cpu), REMOTE_DEVICE
 #   (auto|cpu|cuda, default auto), RENDER_REMOTE_SHARE (unset = auto: 0.60
@@ -55,8 +57,8 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CASE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 BLENDER="${BLENDER_BIN:-${BLENDER:-/usr/bin/blender}}"
-REMOTE_HOST="${RENDER_REMOTE_HOST:-user@render-host.example}"
-SSH_KEY="${RENDER_SSH_KEY:-/path/to/private-key}"
+REMOTE_HOST="${RENDER_REMOTE_HOST:-}"
+SSH_KEY="${RENDER_SSH_KEY:-}"
 REMOTE_BLENDER="${RENDER_REMOTE_BLENDER:-}"
 LOCAL_DEVICE="${LOCAL_DEVICE:-cpu}"
 REMOTE_DEVICE="${REMOTE_DEVICE:-auto}"
@@ -65,8 +67,11 @@ REMOTE_SHARE_EXPLICIT=0
 if [ -n "$REMOTE_SHARE" ]; then REMOTE_SHARE_EXPLICIT=1; fi
 REMOTE_BATCH="${RENDER_REMOTE_BATCH:-2}"
 REMOTE_FRAME_BATCH="${RENDER_REMOTE_FRAME_BATCH:-6}"
-SSH_OPTS=(-i "$SSH_KEY" -o BatchMode=yes -o StrictHostKeyChecking=accept-new
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new
           -o ConnectTimeout=10 -o ServerAliveInterval=30)
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS=(-i "$SSH_KEY" "${SSH_OPTS[@]}")
+fi
 
 usage() { sed -n '2,/^[^#]/{/^#/p;}' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -242,7 +247,14 @@ share_count() {
 }
 
 remote_available() {
-  [ -f "$SSH_KEY" ] || { warn "ssh key not found: $SSH_KEY"; return 1; }
+  if [ -z "$REMOTE_HOST" ]; then
+    warn "RENDER_REMOTE_HOST is not set; remote rendering is opt-in (falling back to local)"
+    return 1
+  fi
+  if [ -n "$SSH_KEY" ] && [ ! -f "$SSH_KEY" ]; then
+    warn "ssh key not found: $SSH_KEY"
+    return 1
+  fi
   timeout 25 ssh "${SSH_OPTS[@]}" "$REMOTE_HOST" 'true' >/dev/null 2>&1
 }
 
@@ -573,6 +585,7 @@ run_animation() {
     else
       warn "loop encoding failed; log tail:"
       tail -15 "$LOG_DIR/encode.log" >&2 || true
+      exit 1
     fi
   else
     log "frames complete; pass --encode (or run encode_webm.py) for ${anim}.webm/.mp4"
@@ -701,6 +714,7 @@ run_stills() {
     else
       warn "web resize failed; log tail:"
       tail -15 "$LOG_DIR/web.log" >&2 || true
+      exit 1
     fi
   fi
   log "stills done in $(( $(date +%s) - t0 ))s -> $OUTDIR (${#shots[@]} PNGs)"

@@ -145,8 +145,8 @@ Automated checks on the archive and config after writing the optimized copy:
 
 **No slicer or physical print verification was possible in this environment.**
 No `prusa-slicer`, `PrusaSlicer`, `slic3r` or `slic3r-prusa` CLI is installed in
-the container, and the remote host was not reachable as an SSH host from this
-environment. No G-code was generated and no physical test print was made.
+the container, and no remote render host was configured in this environment.
+No G-code was generated and no physical test print was made.
 Before printing, open the optimized project in PrusaSlicer, inspect the slice
 (preview layer 1 and the vent bridges, and confirm there is no support or wipe
 tower), and do a small fit test for the insert bores if this is the first print

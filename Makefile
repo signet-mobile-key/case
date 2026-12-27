@@ -1,4 +1,4 @@
-.PHONY: build 3mf test check render web manifest clean
+.PHONY: build 3mf test check render web bundle clean
 
 build:
 	bash scripts/build.sh
@@ -15,11 +15,11 @@ check:
 render:
 	bash scripts/render.sh
 
-web: render
-	python3 renders/make_web.py --src images --dst renders/web --formats webp,png
+web:
+	bash scripts/render_web.sh
 
-manifest: web
-	python3 scripts/make_web_manifest.py --web-dir renders/web --out renders/web/web-manifest.json
+bundle:
+	python3 scripts/make_web_bundle.py --web-dir renders/web --out-dir dist --version "$${VERSION:-local}"
 
 clean:
 	rm -f stl/*.stl stl/*.3mf
