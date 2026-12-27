@@ -394,13 +394,14 @@ make bundle                # packages signet-one-case-web.tar.gz + web-manifest.
 make clean                 # removes generated STL/3MF files (not images or sources)
 ```
 
-`make web` uses `RENDER_QUALITY` (`draft` by default, or `final`),
-`LOOP_FRAMES` (90 = 6 s at 15 fps), `LOOP_RES` (`800x800`) and `LOOP_SAMPLES`
-(64) environment overrides. It writes the 15 required website paths
-(`esp32_site/scripts/site_artifacts.py` `RENDER_MAP`) plus PNG copies; `make
-bundle` selects exactly those 15 paths, writes the deterministic
-`signet-one-case-web.tar.gz`, and writes a matching `web-manifest.json` with
-sizes and SHA-256 hashes.
+`make web` uses `STILL_QUALITY` (`final` by default, or `draft`),
+`LOOP_QUALITY` (`draft` by default, or `final`), `LOOP_FRAMES` (90 = 6 s at
+15 fps), `LOOP_RES` (`800x800`) and `LOOP_SAMPLES` (64) environment
+overrides. `RENDER_QUALITY` remains a fallback for stills. It writes the 15
+required website paths (`esp32_site/scripts/site_artifacts.py` `RENDER_MAP`)
+plus PNG copies; `make bundle` selects exactly those 15 paths, writes the
+deterministic `signet-one-case-web.tar.gz`, and writes a matching
+`web-manifest.json` with sizes and SHA-256 hashes.
 
 Individual parts directly with OpenSCAD:
 

@@ -12,13 +12,13 @@ name: Release case artifacts
         default: ""
         type: string
       render_quality:
-        description: "Blender Cycles preset for website renders"
+        description: "Blender Cycles preset for website stills (loops use draft)"
         required: false
-        default: "draft"
+        default: "final"
         type: choice
         options:
-          - draft
           - final
+          - draft
       loop_frames:
         description: "Animation frames per loop (15 fps; 90 = 6 s)"
         required: false
@@ -35,7 +35,9 @@ concurrency:
 env:
   PYTHONUNBUFFERED: "1"
   BLENDER_VERSION: "4.3.2"
-  RENDER_QUALITY: ${{ github.event_name == 'workflow_dispatch' && inputs.render_quality || 'draft' }}
+  BLENDER_SHA256: "4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6"
+  STILL_QUALITY: ${{ github.event_name == 'workflow_dispatch' && inputs.render_quality || 'final' }}
+  LOOP_QUALITY: "draft"
   LOOP_FRAMES: ${{ github.event_name == 'workflow_dispatch' && inputs.loop_frames || '90' }}
   LOOP_RES: "800x800"
   LOOP_SAMPLES: "64"
@@ -114,7 +116,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends \
-            openscad curl ca-certificates xz-utils \
+            openscad curl ca-certificates xz-utils fonts-dejavu-core \
             libgl1 libglu1-mesa libegl1 libsm6 libice6 \
             libx11-6 libxext6 libxi6 libxinerama1 libxfixes3 libxrender1 \
             libxcursor1 libxrandr2 libxxf86vm1 libxkbcommon0 \
@@ -122,6 +124,7 @@ jobs:
           curl -fsSL --retry 3 \
             "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
             -o /tmp/blender.tar.xz
+          echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c -
           tar -xJf /tmp/blender.tar.xz -C "$HOME"
           BLENDER="$HOME/blender-${BLENDER_VERSION}-linux-x64/blender"
           test -x "$BLENDER"

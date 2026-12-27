@@ -15,7 +15,7 @@ check:
 render:
 	bash scripts/render.sh
 
-web:
+web: build
 	bash scripts/render_web.sh
 
 bundle:

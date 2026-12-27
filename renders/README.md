@@ -74,7 +74,7 @@ bash renders/render.sh draft 90 renders/drafts --anim exploded --encode
 bash renders/render.sh draft 90 renders/drafts --anim turntable --encode
 # or: bash renders/render.sh draft anim:turntable:90 renders/drafts --encode
 
-# Full website render set (stills + both loops) into renders/web:
+# Full website render set (final stills + draft loops) into renders/web:
 bash scripts/render_web.sh
 ```
 
@@ -373,8 +373,10 @@ For a local bundle, render the exact website set (9 stills + 2 motion loops)
 and package it:
 
 ```bash
-# defaults: draft quality, 90-frame loops (6 s @ 15 fps), 800x800, 64 spp
-RENDER_QUALITY=draft bash scripts/render_web.sh
+# defaults: final stills, draft loops, 90 frames (6 s @ 15 fps), 800x800, 64 spp
+bash scripts/render_web.sh
+# quick preview instead:
+STILL_QUALITY=draft bash scripts/render_web.sh
 python3 scripts/make_web_bundle.py --web-dir renders/web --out-dir dist \
   --version local
 ```

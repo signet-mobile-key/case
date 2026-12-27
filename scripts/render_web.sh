@@ -5,7 +5,9 @@
 # and a headless Blender 4.3+ binary (BLENDER_BIN or --blender via render.sh).
 #
 # Environment overrides:
-#   RENDER_QUALITY  draft (default) or final preset passed to scene_setup.py
+#   STILL_QUALITY   final (default) or draft Cycles preset for website stills
+#   LOOP_QUALITY    draft (default) or final Cycles preset for motion loops
+#   RENDER_QUALITY  fallback stills preset when STILL_QUALITY is unset
 #   LOOP_FRAMES     animation frames per loop at 15 fps (default 90 = 6 s)
 #   LOOP_RES        loop resolution (default 800x800)
 #   LOOP_SAMPLES    loop Cycles samples (default 64)
@@ -18,7 +20,8 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-QUALITY="${RENDER_QUALITY:-draft}"
+STILL_QUALITY="${STILL_QUALITY:-${RENDER_QUALITY:-final}}"
+LOOP_QUALITY="${LOOP_QUALITY:-draft}"
 FRAMES="${LOOP_FRAMES:-90}"
 RES="${LOOP_RES:-800x800}"
 SAMPLES="${LOOP_SAMPLES:-64}"
@@ -38,15 +41,15 @@ TMP_BASE="${RUNNER_TEMP:-/tmp/opencode}"
 LOOP_ROOT="$(mktemp -d "$TMP_BASE/signet-web-loops.XXXXXX")"
 trap 'rm -rf "$LOOP_ROOT"' EXIT
 
-echo "==> Rendering 9 website stills ($QUALITY) -> $STILL_DIR -> $WEB_DIR"
-bash "$ROOT/renders/render.sh" "$QUALITY" "$STILL_SHOTS" "$STILL_DIR" \
+echo "==> Rendering 9 website stills ($STILL_QUALITY) -> $STILL_DIR -> $WEB_DIR"
+bash "$ROOT/renders/render.sh" "$STILL_QUALITY" "$STILL_SHOTS" "$STILL_DIR" \
   --web --web-dir "$WEB_DIR"
 
 for anim in turntable exploded; do
   loop_dir="$LOOP_ROOT/$anim"
   mkdir -p "$loop_dir"
-  echo "==> Rendering $anim loop ($FRAMES frames, $RES, $SAMPLES spp) -> $WEB_DIR/loops"
-  bash "$ROOT/renders/render.sh" "$QUALITY" "anim:${anim}:${FRAMES}" "$loop_dir" \
+  echo "==> Rendering $anim loop ($LOOP_QUALITY, $FRAMES frames, $RES, $SAMPLES spp) -> $WEB_DIR/loops"
+  bash "$ROOT/renders/render.sh" "$LOOP_QUALITY" "anim:${anim}:${FRAMES}" "$loop_dir" \
     --res "$RES" --samples "$SAMPLES" --encode --encode-format both
   mkdir -p "$WEB_DIR/loops"
   for ext in webm mp4; do
