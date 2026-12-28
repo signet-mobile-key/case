@@ -54,7 +54,7 @@ jobs:
       commit: ${{ steps.meta.outputs.commit }}
     steps:
       - name: Check out source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.event_name == 'push' && github.ref || inputs.release_tag || github.sha }}
           fetch-depth: 0
@@ -162,7 +162,7 @@ jobs:
           ls -lh dist
 
       - name: Upload model artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: case-models
           path: |
@@ -175,7 +175,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload web bundle artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: case-web
           path: |
@@ -192,7 +192,7 @@ jobs:
       contents: write
     steps:
       - name: Check out tagged source
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           ref: ${{ needs.build.outputs.release_tag }}
 
@@ -208,13 +208,13 @@ jobs:
           fi
 
       - name: Download model artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: case-models
           path: release/models
 
       - name: Download web bundle artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: case-web
           path: release/web
