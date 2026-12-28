@@ -10,7 +10,9 @@ description: Use when rendering Signet One case website media, building the 15-f
 The website consumes exactly 15 case render paths inside
 `signet-one-case-web.tar.gz` plus `web-manifest.json`. The bundle builder
 validates paths and hashes; release CI renders on the self-hosted Debian runner
-with preinstalled Blender 4.3.2.
+with preinstalled Blender 4.3.2 and an NVIDIA GPU exposed to the runner.
+`renders/render.sh` defaults to `LOCAL_DEVICE=auto`, selecting CUDA when
+Blender and the driver provide a device and falling back to CPU otherwise.
 
 ## Workflow
 
@@ -23,7 +25,8 @@ with preinstalled Blender 4.3.2.
    ```
 
    Overrides: `STILL_QUALITY=final|draft`, `LOOP_QUALITY=draft|final`,
-   `LOOP_FRAMES=90`, `LOOP_RES=800x800`, `LOOP_SAMPLES=64`, `VERSION`.
+   `LOOP_FRAMES=90`, `LOOP_RES=800x800`, `LOOP_SAMPLES=64`,
+   `LOCAL_DEVICE=auto|cpu|cuda`, `VERSION`.
 
 2. Inspect outputs without committing them:
    - `renders/web/` contains the 9 WebP stills + 2 loops (WebM/MP4 + poster).
@@ -39,10 +42,14 @@ with preinstalled Blender 4.3.2.
    ```
 
 4. For CI/workflow changes, parse `.github/workflows/release.yml`, run
-   `bash -n scripts/render_web.sh`, and keep the self-hosted runner's Blender
-   pinned to the official 4.3.2 Linux x64 tarball (SHA-256
+   `bash -n scripts/render_web.sh renders/render.sh`, and keep the self-hosted
+   runner's Blender pinned to the official 4.3.2 Linux x64 tarball (SHA-256
    `4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6`).
-   Keep `fonts-dejavu-core` installed for OpenSCAD text geometry.
+   Keep `fonts-dejavu-core` installed for OpenSCAD text geometry. The runner's
+   GPU access requires `nvidia-devices.service`, `github-runner` in
+   `video`/`render`, the runner drop-in `PrivateDevices=no`, and the official
+   Blender CUDA build with `libcuda1`; verify `nvidia-smi` and GPU rendering as
+   `github-runner`.
 5. Release a tag (owner action; do not push unless asked):
 
    ```bash
@@ -62,5 +69,8 @@ with preinstalled Blender 4.3.2.
   3MF outputs.
 - Keep default stills at `final` quality; cost-saving `draft` belongs to motion
   loops or explicit previews.
+- Keep `LOCAL_DEVICE=auto` as the default so the self-hosted GPU runner uses
+  CUDA while CPU-only environments still render; only force `cpu`/`cuda` for
+  explicit debugging or validation.
 - Repo uses SHA-256 Git objects and `actions/checkout@v6`; never push backup
   refs or rewrite shared history.

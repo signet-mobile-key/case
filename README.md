@@ -397,7 +397,10 @@ make clean                 # removes generated STL/3MF files (not images or sour
 `make web` uses `STILL_QUALITY` (`final` by default, or `draft`),
 `LOOP_QUALITY` (`draft` by default, or `final`), `LOOP_FRAMES` (90 = 6 s at
 15 fps), `LOOP_RES` (`800x800`) and `LOOP_SAMPLES` (64) environment
-overrides. `RENDER_QUALITY` remains a fallback for stills. It writes the 15
+overrides. `LOCAL_DEVICE` defaults to `auto` (CUDA GPU when Blender and the
+NVIDIA driver are available, otherwise CPU); use `LOCAL_DEVICE=cpu` or
+`LOCAL_DEVICE=cuda` to force a backend. `RENDER_QUALITY` remains a fallback
+for stills. It writes the 15
 required website paths (`esp32_site/scripts/site_artifacts.py` `RENDER_MAP`)
 plus PNG copies; `make bundle` selects exactly those 15 paths, writes the
 deterministic `signet-one-case-web.tar.gz`, and writes a matching
@@ -442,8 +445,9 @@ release produced by `.github/workflows/release.yml`.
 
 The release workflow runs on `v*` tags (and manually via `workflow_dispatch`)
 on the self-hosted Debian runner with preinstalled OpenSCAD, headless Blender
-4.3.2 and Python/Pillow dependencies from `requirements.txt`; it verifies that
-toolchain before:
+4.3.2 (official CUDA build), an NVIDIA GPU/driver (CUDA used automatically when
+available, CPU fallback), and Python/Pillow dependencies from
+`requirements.txt`; it verifies that toolchain before:
 
 1. builds the STL files, runs all Python/geometry tests (`make test`) and
    `scripts/check.py --all`;

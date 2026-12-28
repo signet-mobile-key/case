@@ -13,6 +13,10 @@
 #   LOOP_SAMPLES    loop Cycles samples (default 64)
 #   WEB_DIR         output web directory (default renders/web)
 #   STILL_DIR       full-resolution still scratch directory (default renders/final)
+#   LOCAL_DEVICE    auto (default: CUDA when Blender/GPU can render, else CPU),
+#                   cpu, or cuda (passed through to renders/render.sh)
+#   REMOTE_DEVICE   auto|cpu|cuda for optional remote rendering
+#   BLENDER_BIN     Blender binary override (default /usr/bin/blender)
 #
 # The output paths match esp32_site/scripts/site_artifacts.py RENDER_MAP; the
 # repository keeps them untracked and packages only those 15 paths via

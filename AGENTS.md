@@ -35,7 +35,9 @@ The custom-PCB enclosure lives in the separate `hardware` repository.
 
 Requirements: OpenSCAD 2021.01+, Python 3, Pillow (`requirements.txt`),
 headless Blender 4.3+ for web renders (the self-hosted release runner
-preinstalls checksum-pinned Blender 4.3.2).
+preinstalls checksum-pinned Blender 4.3.2 and exposes an NVIDIA GPU; web render
+scripts default to `LOCAL_DEVICE=auto`, using CUDA when available and falling
+back to CPU).
 
 ```bash
 make build     # stl/front_shell.stl + stl/back_cover.stl
@@ -49,8 +51,9 @@ make clean     # remove generated STL/3MF
 ```
 
 Render defaults: `STILL_QUALITY=final`, `LOOP_QUALITY=draft`, `LOOP_FRAMES=90`
-(15 fps), `LOOP_RES=800x800`, `LOOP_SAMPLES=64`. `RENDER_QUALITY` is a legacy
-fallback for stills. `WEB_DIR`, `STILL_DIR`, `VERSION` are also overridable.
+(15 fps), `LOOP_RES=800x800`, `LOOP_SAMPLES=64`, `LOCAL_DEVICE=auto` (CUDA
+when available, else CPU). `RENDER_QUALITY` is a legacy fallback for stills.
+`WEB_DIR`, `STILL_DIR`, `VERSION` are also overridable.
 
 ## Release contract
 

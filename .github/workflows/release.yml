@@ -41,6 +41,7 @@ env:
   LOOP_FRAMES: ${{ github.event_name == 'workflow_dispatch' && inputs.loop_frames || '90' }}
   LOOP_RES: "800x800"
   LOOP_SAMPLES: "64"
+  LOCAL_DEVICE: "auto"
 
 jobs:
   build:
@@ -114,6 +115,11 @@ jobs:
           openscad --version
           python3 --version
           python3 -c 'import PIL; print("Pillow", PIL.__version__)'
+          if command -v nvidia-smi >/dev/null 2>&1; then
+            nvidia-smi --query-gpu=name,driver_version --format=csv,noheader
+          else
+            echo "NOTE: nvidia-smi not found; Blender renders will fall back to CPU"
+          fi
 
       - name: Build STL models and run tests
         run: make test

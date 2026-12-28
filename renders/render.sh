@@ -27,11 +27,12 @@
 #   --res WxH                 override resolution (e.g. 640x640)
 #   --samples N               override Cycles samples
 #   --threads N               override Cycles CPU threads (both machines)
-#   --device cpu|cuda         Cycles device for local and remote rendering
-#                             (default: local cpu; remote auto = CUDA when the
-#                             configured remote host has a CUDA-capable Blender,
-#                             otherwise cpu). Local cuda fails clearly if no
-#                             CUDA device is available.
+#   --device auto|cpu|cuda    Cycles device for local and remote rendering
+#                             (default: local auto = CUDA when this machine has
+#                             a CUDA-capable Blender/GPU, otherwise cpu; remote
+#                             auto = CUDA when the configured remote host has a
+#                             CUDA-capable Blender, otherwise cpu). Explicit
+#                             local cuda fails clearly if no CUDA device exists.
 #   --blender PATH            local Blender binary (implies BLENDER_BIN/BLENDER)
 #   --encode                  after an animation, encode loop + poster
 #                             (uses Blender's built-in FFmpeg, no system ffmpeg)
@@ -47,8 +48,9 @@
 #   BLENDER_BIN (or BLENDER), RENDER_REMOTE_HOST (unset by default; opt-in),
 #   RENDER_SSH_KEY (optional; default uses ssh-agent/config),
 #   RENDER_REMOTE_BLENDER (default: auto -> /opt/blender-4.3.2/blender then
-#   /usr/bin/blender on the remote host), LOCAL_DEVICE (cpu), REMOTE_DEVICE
-#   (auto|cpu|cuda, default auto), RENDER_REMOTE_SHARE (unset = auto: 0.60
+#   /usr/bin/blender on the remote host), LOCAL_DEVICE (auto|cpu|cuda, default
+#   auto = CUDA when available, else CPU), REMOTE_DEVICE (auto|cpu|cuda,
+#   default auto), RENDER_REMOTE_SHARE (unset = auto: 0.60
 #   CUDA / 0.20 CPU), RENDER_REMOTE_BATCH (2),
 #   RENDER_REMOTE_FRAME_BATCH (6)
 
@@ -60,7 +62,7 @@ BLENDER="${BLENDER_BIN:-${BLENDER:-/usr/bin/blender}}"
 REMOTE_HOST="${RENDER_REMOTE_HOST:-}"
 SSH_KEY="${RENDER_SSH_KEY:-}"
 REMOTE_BLENDER="${RENDER_REMOTE_BLENDER:-}"
-LOCAL_DEVICE="${LOCAL_DEVICE:-cpu}"
+LOCAL_DEVICE="${LOCAL_DEVICE:-auto}"
 REMOTE_DEVICE="${REMOTE_DEVICE:-auto}"
 REMOTE_SHARE="${RENDER_REMOTE_SHARE:-}"
 REMOTE_SHARE_EXPLICIT=0
@@ -136,8 +138,8 @@ if [ -n "$DEVICE_OPT" ]; then
 fi
 LOCAL_DEVICE="$(printf '%s' "$LOCAL_DEVICE" | tr 'A-Z' 'a-z')"
 REMOTE_DEVICE="$(printf '%s' "$REMOTE_DEVICE" | tr 'A-Z' 'a-z')"
-case "$LOCAL_DEVICE" in cpu|cuda) ;; *)
-  echo "ERROR: local device must be cpu or cuda (got '$LOCAL_DEVICE')" >&2; exit 2 ;;
+case "$LOCAL_DEVICE" in auto|cpu|cuda) ;; *)
+  echo "ERROR: local device must be auto, cpu or cuda (got '$LOCAL_DEVICE')" >&2; exit 2 ;;
 esac
 case "$REMOTE_DEVICE" in auto|cpu|cuda) ;; *)
   echo "ERROR: remote device must be auto, cpu or cuda (got '$REMOTE_DEVICE')" >&2; exit 2 ;;
@@ -208,6 +210,39 @@ warn() { echo "[render] WARNING: $*" >&2; }
 # ---------------------------------------------------------------------------
 # Local / remote render functions
 # ---------------------------------------------------------------------------
+
+resolve_local_device() {
+  # Resolve LOCAL_DEVICE=auto by probing Blender for a CUDA device once.
+  if [ "$LOCAL_DEVICE" != "auto" ]; then
+    return 0
+  fi
+  local probe devs reason
+  probe="$("$BLENDER" -b --factory-startup --python-expr 'import bpy
+try:
+    p = bpy.context.preferences.addons["cycles"].preferences
+    p.compute_device_type = "CUDA"
+    p.refresh_devices()
+    devs = [d.name for d in p.devices if d.type == "CUDA"]
+    print("CUDA_PROBE_OK " + ",".join(devs) if devs else "CUDA_PROBE_NONE no CUDA devices")
+except Exception as e:
+    print("CUDA_PROBE_NONE " + str(e).replace("\n", " "))
+' 2>/dev/null | grep -m1 '^CUDA_PROBE_' || true)"
+  case "$probe" in
+    CUDA_PROBE_OK*)
+      devs="${probe#CUDA_PROBE_OK }"
+      LOCAL_DEVICE="cuda"
+      log "local: blender=$BLENDER device=cuda${devs:+ ($devs)}"
+      ;;
+    *)
+      LOCAL_DEVICE="cpu"
+      reason="${probe#CUDA_PROBE_NONE }"
+      if [ -z "$reason" ] || [ "$reason" = "$probe" ]; then
+        reason="CUDA probe failed with $BLENDER"
+      fi
+      warn "local: CUDA not available ($reason); using CPU"
+      ;;
+  esac
+}
 
 common_args() {
   local a=()
@@ -719,6 +754,8 @@ run_stills() {
   fi
   log "stills done in $(( $(date +%s) - t0 ))s -> $OUTDIR (${#shots[@]} PNGs)"
 }
+
+resolve_local_device
 
 if [ -n "$ANIM" ]; then
   FRAMES="${FRAMES:-120}"
