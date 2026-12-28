@@ -9,7 +9,8 @@ description: Use when rendering Signet One case website media, building the 15-f
 
 The website consumes exactly 15 case render paths inside
 `signet-one-case-web.tar.gz` plus `web-manifest.json`. The bundle builder
-validates paths and hashes; release CI renders with pinned Blender 4.3.2.
+validates paths and hashes; release CI renders on the self-hosted Debian runner
+with preinstalled Blender 4.3.2.
 
 ## Workflow
 
@@ -38,9 +39,10 @@ validates paths and hashes; release CI renders with pinned Blender 4.3.2.
    ```
 
 4. For CI/workflow changes, parse `.github/workflows/release.yml`, run
-   `bash -n scripts/render_web.sh`, and keep `BLENDER_SHA256` pinned to the
-   official Blender 4.3.2 Linux x64 tarball checksum. Keep `fonts-dejavu-core`
-   installed for OpenSCAD text geometry.
+   `bash -n scripts/render_web.sh`, and keep the self-hosted runner's Blender
+   pinned to the official 4.3.2 Linux x64 tarball (SHA-256
+   `4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6`).
+   Keep `fonts-dejavu-core` installed for OpenSCAD text geometry.
 5. Release a tag (owner action; do not push unless asked):
 
    ```bash

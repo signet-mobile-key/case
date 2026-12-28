@@ -34,7 +34,8 @@ The custom-PCB enclosure lives in the separate `hardware` repository.
 ## Build and verify
 
 Requirements: OpenSCAD 2021.01+, Python 3, Pillow (`requirements.txt`),
-headless Blender 4.3+ for web renders (CI uses checksum-pinned 4.3.2).
+headless Blender 4.3+ for web renders (the self-hosted release runner
+preinstalls checksum-pinned Blender 4.3.2).
 
 ```bash
 make build     # stl/front_shell.stl + stl/back_cover.stl

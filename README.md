@@ -440,9 +440,10 @@ PrusaSlicer projects (including `stl/signet_one_Dev.3mf` and
 committed. Rebuild them locally with the commands above, or download a tagged
 release produced by `.github/workflows/release.yml`.
 
-The release workflow runs on `v*` tags (and manually via `workflow_dispatch`).
-It installs OpenSCAD, downloads headless Blender 4.3.2 and installs the Python
-dependencies from `requirements.txt`, then:
+The release workflow runs on `v*` tags (and manually via `workflow_dispatch`)
+on the self-hosted Debian runner with preinstalled OpenSCAD, headless Blender
+4.3.2 and Python/Pillow dependencies from `requirements.txt`; it verifies that
+toolchain before:
 
 1. builds the STL files, runs all Python/geometry tests (`make test`) and
    `scripts/check.py --all`;

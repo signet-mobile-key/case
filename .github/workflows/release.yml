@@ -35,7 +35,7 @@ concurrency:
 env:
   PYTHONUNBUFFERED: "1"
   BLENDER_VERSION: "4.3.2"
-  BLENDER_SHA256: "4da1c956673c0485e63054e563ee69198cc8f80d8157dd7592dffc8a6a5592e6"
+  BLENDER_BIN: "/usr/local/bin/blender"
   STILL_QUALITY: ${{ github.event_name == 'workflow_dispatch' && inputs.render_quality || 'final' }}
   LOOP_QUALITY: "draft"
   LOOP_FRAMES: ${{ github.event_name == 'workflow_dispatch' && inputs.loop_frames || '90' }}
@@ -45,7 +45,7 @@ env:
 jobs:
   build:
     name: Build STL/3MF and Blender website renders
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, debian-13]
     timeout-minutes: 360
     outputs:
       release_tag: ${{ steps.meta.outputs.tag }}
@@ -105,32 +105,15 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Building version=$version tag=${tag:-<none>} commit=$commit"
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip"
-
-      - name: Install OpenSCAD, Blender and rendering dependencies
+      - name: Verify preinstalled case toolchain
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends \
-            openscad curl ca-certificates xz-utils fonts-dejavu-core \
-            libgl1 libglu1-mesa libegl1 libsm6 libice6 \
-            libx11-6 libxext6 libxi6 libxinerama1 libxfixes3 libxrender1 \
-            libxcursor1 libxrandr2 libxxf86vm1 libxkbcommon0 \
-            libfontconfig1 libfreetype6
-          curl -fsSL --retry 3 \
-            "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz" \
-            -o /tmp/blender.tar.xz
-          echo "${BLENDER_SHA256}  /tmp/blender.tar.xz" | sha256sum -c -
-          tar -xJf /tmp/blender.tar.xz -C "$HOME"
-          BLENDER="$HOME/blender-${BLENDER_VERSION}-linux-x64/blender"
-          test -x "$BLENDER"
-          echo "BLENDER_BIN=$BLENDER" >> "$GITHUB_ENV"
-          "$BLENDER" --version
-          python3 -m pip install --no-input -r requirements.txt
+          test -x "$BLENDER_BIN"
+          test "$(readlink -f "$BLENDER_BIN")" = "/opt/blender-${BLENDER_VERSION}-linux-x64/blender"
+          "$BLENDER_BIN" --version | grep -F "Blender ${BLENDER_VERSION}"
+          openscad --version
+          python3 --version
+          python3 -c 'import PIL; print("Pillow", PIL.__version__)'
 
       - name: Build STL models and run tests
         run: make test
@@ -198,7 +181,7 @@ jobs:
     name: Publish GitHub Release
     needs: build
     if: needs.build.outputs.release_tag != ''
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, debian-13]
     permissions:
       contents: write
     steps:
